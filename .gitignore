@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Dataset & raw sources (ukuran besar, simpan terpisah / cloud storage)
+data/annotated/
+data/dataset_v*/
+data/holdout_*/
+data/_sumber_roboflow/
+data/raw/
+
+# Training & evaluation outputs (kecuali bobot produksi aktif v18 untuk Docker build)
+runs/*
+!runs/train/
+runs/train/*
+!runs/train/yolo11n_v18_20261210/
+runs/train/yolo11n_v18_20261210/*
+!runs/train/yolo11n_v18_20261210/weights/
+runs/train/yolo11n_v18_20261210/weights/*
+!runs/train/yolo11n_v18_20261210/weights/best.pt
+reports/
+
+# Pretrained weights
+yolo*.pt
+
+# Local tools & OS
+.commandcode/
+.DS_Store
+Thumbs.db
+
+# Runtime cache & secrets (jangan commit kredensial Firebase)
+.env
+*firebase*adminsdk*.json
+service-account*.json
+runtime/
+.pytest_cache/

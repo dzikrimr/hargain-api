@@ -1,0 +1,28 @@
+# Abaikan file besar & sensitif agar build context Docker tetap kecil dan aman
+.git/
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*firebase*adminsdk*.json
+service-account*.json
+
+# Dataset, laporan, bobot base, runtime cache, dan skrip training
+data/
+reports/
+runtime/
+scripts/
+tests/
+yolo11n.pt
+
+# Kecualikan seluruh runs/ kecuali bobot model produksi aktif v18
+runs/*
+!runs/train/
+runs/train/*
+!runs/train/yolo11n_v18_20261210/
+runs/train/yolo11n_v18_20261210/*
+!runs/train/yolo11n_v18_20261210/weights/
+runs/train/yolo11n_v18_20261210/weights/*
+!runs/train/yolo11n_v18_20261210/weights/best.pt

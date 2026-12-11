@@ -1,0 +1,181 @@
+"""Konfigurasi aplikasi dan pemetaan eksplisit 10 kelas YOLOv11 ke komoditas SISKAPERBAPO."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+DEFAULT_CACHE_PATH = PROJECT_ROOT / "runtime" / "price_cache.json"
+DEFAULT_MODEL_WEIGHTS = (
+    PROJECT_ROOT / "runs" / "train" / "yolo11n_v18_20261210" / "weights" / "best.pt"
+)
+
+try:
+    WIB_TZ = ZoneInfo("Asia/Jakarta")
+except Exception: 
+    from datetime import timedelta, timezone
+
+    WIB_TZ = timezone(timedelta(hours=7)) 
+
+SISKAPERBAPO_PAGE_URL = "https://siskaperbapo.jatimprov.go.id/harga/tabel"
+SISKAPERBAPO_TABLE_URL = "https://siskaperbapo.jatimprov.go.id/harga/tabel.nodesign"
+DEFAULT_KABKOTA_CODE = "malangkab"
+DEFAULT_WILAYAH_LABEL = "Kabupaten Malang"
+DEFAULT_PASAR_CODE = ""
+DEFAULT_PASAR_LABEL = "Semua Pasar"
+
+REQUEST_TIMEOUT_SECONDS = float(os.getenv("SCRAPER_TIMEOUT_SECONDS", "20"))
+CACHE_TTL_HOURS = float(os.getenv("PRICE_CACHE_TTL_HOURS", "24"))
+DEFAULT_CONF_THRESHOLD = float(os.getenv("DEFAULT_CONF", "0.25"))
+DEFAULT_IMGSZ = int(os.getenv("DEFAULT_IMGSZ", "640"))
+MAX_IMAGE_SIZE_BYTES = int(os.getenv("MAX_IMAGE_SIZE_BYTES", str(10 * 1024 * 1024)))
+
+FIRESTORE_PRICES_COLLECTION = os.getenv("FIRESTORE_PRICES_COLLECTION", "harga_komoditas")
+FIRESTORE_META_COLLECTION = os.getenv("FIRESTORE_META_COLLECTION", "metadata_sistem")
+FIRESTORE_META_DOC_ID = os.getenv("FIRESTORE_META_DOC_ID", "harga_terbaru")
+
+
+@dataclass(frozen=True)
+class CommodityMapping:
+    class_id: int
+    nama_kelas: str
+    label_tampilan: str
+    nama_siskaperbapo: str | None
+    siskaperbapo_aliases: tuple[str, ...] = ()
+
+
+COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
+    CommodityMapping(
+        class_id=0,
+        nama_kelas="cabai_merah_besar",
+        label_tampilan="Cabai Merah Besar",
+        nama_siskaperbapo="Cabe Merah Besar",
+        siskaperbapo_aliases=("cabai merah besar",),
+    ),
+    CommodityMapping(
+        class_id=1,
+        nama_kelas="cabai_merah_keriting",
+        label_tampilan="Cabai Merah Keriting",
+        nama_siskaperbapo="Cabe Merah Keriting",
+        siskaperbapo_aliases=("cabai merah keriting",),
+    ),
+    CommodityMapping(
+        class_id=2,
+        nama_kelas="cabai_rawit_hijau",
+        label_tampilan="Cabai Rawit Hijau",
+        nama_siskaperbapo=None,
+        siskaperbapo_aliases=("cabe rawit hijau", "cabai rawit hijau"),
+    ),
+    CommodityMapping(
+        class_id=3,
+        nama_kelas="cabai_rawit_merah",
+        label_tampilan="Cabai Rawit Merah",
+        nama_siskaperbapo="Cabe Rawit Merah",
+        siskaperbapo_aliases=("cabai rawit merah",),
+    ),
+    CommodityMapping(
+        class_id=4,
+        nama_kelas="bawang_merah",
+        label_tampilan="Bawang Merah",
+        nama_siskaperbapo="Bawang Merah",
+    ),
+    CommodityMapping(
+        class_id=5,
+        nama_kelas="bawang_putih",
+        label_tampilan="Bawang Putih",
+        nama_siskaperbapo="Bawang Putih Sinco/Honan",
+        siskaperbapo_aliases=("bawang putih",),
+    ),
+    CommodityMapping(
+        class_id=6,
+        nama_kelas="daging_sapi",
+        label_tampilan="Daging Sapi",
+        nama_siskaperbapo="Daging Sapi Paha Belakang",
+        siskaperbapo_aliases=("daging sapi",),
+    ),
+    CommodityMapping(
+        class_id=7,
+        nama_kelas="daging_ayam_ras",
+        label_tampilan="Daging Ayam Ras",
+        nama_siskaperbapo="Daging Ayam Ras",
+        siskaperbapo_aliases=("daging ayam broiler",),
+    ),
+    CommodityMapping(
+        class_id=8,
+        nama_kelas="telur_ayam_ras",
+        label_tampilan="Telur Ayam Ras",
+        nama_siskaperbapo="Telur Ayam Ras",
+    ),
+    CommodityMapping(
+        class_id=9,
+        nama_kelas="gula_pasir",
+        label_tampilan="Gula Pasir",
+        nama_siskaperbapo="Gula Kristal Putih",
+        siskaperbapo_aliases=("gula pasir lokal", "gula pasir dalam negeri"),
+    ),
+)
+
+MAPPING_BY_CLASS: dict[str, CommodityMapping] = {
+    item.nama_kelas: item for item in COMMODITY_MAPPINGS
+}
+
+
+def get_model_weights_path() -> Path:
+    env_path = os.getenv("MODEL_WEIGHTS")
+    return Path(env_path) if env_path else DEFAULT_MODEL_WEIGHTS
+
+
+def get_cache_path() -> Path:
+    env_path = os.getenv("PRICE_CACHE_PATH")
+    return Path(env_path) if env_path else DEFAULT_CACHE_PATH
+
+
+def get_model_device() -> str | None:
+    value = os.getenv("MODEL_DEVICE", "").strip()
+    return value or None
+
+
+def get_firebase_credentials_path() -> str | None:
+    value = (
+        os.getenv("FIREBASE_CREDENTIALS_PATH")
+        or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        or ""
+    ).strip()
+    return value or None
+
+
+def get_firebase_credentials_json() -> str | None:
+    """Service account JSON mentah atau base64 (untuk HF Spaces / GitHub Actions Secrets)."""
+    value = os.getenv("FIREBASE_CREDENTIALS_JSON", "").strip()
+    return value or None
+
+
+def get_firestore_project_id() -> str | None:
+    value = (
+        os.getenv("FIRESTORE_PROJECT_ID")
+        or os.getenv("GOOGLE_CLOUD_PROJECT")
+        or ""
+    ).strip()
+    return value or None
+
+
+def is_firestore_enabled() -> bool:
+    """Aktifkan Firestore bila diminta eksplisit atau kredensial/project GCP tersedia."""
+    mode = os.getenv("PRICE_STORAGE_BACKEND", "auto").strip().lower()
+    if mode == "local":
+        return False
+    if mode == "firestore":
+        return True
+    explicit = os.getenv("FIREBASE_ENABLED", "").strip().lower()
+    if explicit in {"1", "true", "yes"}:
+        return True
+    if explicit in {"0", "false", "no"}:
+        return False
+    return bool(
+        get_firebase_credentials_json()
+        or get_firebase_credentials_path()
+        or get_firestore_project_id()
+    )

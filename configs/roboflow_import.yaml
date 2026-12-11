@@ -1,0 +1,75 @@
+# Pemetaan kelas dataset eksternal (ekspor Roboflow) ke 10 kelas penelitian.
+# class_map: <nama kelas di data.yaml sumber>: <nama kelas penelitian> | null
+#   null = gambar yang memuat kelas itu DIKELUARKAN seluruhnya (bukan hanya objeknya),
+#          agar objek tak berlabel tidak diajarkan sebagai background.
+# Sumber dataset hanya dibaca; hasil impor disalin ke output_dir/<name>/.
+#
+# Semua sumber di bawah adalah ekspor YOLOv11 dari Roboflow, satu kelas per dataset,
+# disiapkan user pada 2026-11-03. Label polygon dikonversi otomatis ke bbox saat impor.
+
+output_dir: data/annotated
+
+sources:
+  - name: cabai_merah_besar
+    path: C:\Users\ADMIN\Documents\WEBSITE\scripshi\yolo-bahan-pangan\data\_sumber_roboflow\cabai_merah_besar_2_v1
+    enabled: true
+    class_map:
+      cabai-merah-besar: cabai_merah_besar
+
+  - name: cabai_merah_keriting
+    path: C:\Users\ADMIN\Documents\WEBSITE\scripshi\yolo-bahan-pangan\data\_sumber_roboflow\cabai_merah_keriting_2_v2
+    enabled: true
+    class_map:
+      cabai-keriting-merah: cabai_merah_keriting
+
+  - name: cabai_rawit_hijau
+    path: C:\Users\ADMIN\Documents\WEBSITE\scripshi\yolo-bahan-pangan\data\_sumber_roboflow\cabai_rawit_hijau_v7
+    enabled: true
+    class_map:
+      cabai-rawit-hijau: cabai_rawit_hijau
+
+  - name: cabai_rawit_merah
+    path: C:\Users\ADMIN\Documents\WEBSITE\scripshi\yolo-bahan-pangan\data\_sumber_roboflow\cabai_rawit_merah_v8
+    enabled: true
+    class_map:
+      cabai rawit merah: cabai_rawit_merah
+
+  # Crop objek beranotasi diverifikasi 2026-11-03: mayoritas shallot Indonesia.
+  # Ada sedikit bawang bombay coklat/putih yang ikut terlabeli; bisa disortir manual bila perlu.
+  - name: bawang_merah
+    path: C:\Users\ADMIN\Downloads\Compressed\dataset-v2-10kelas\onion.v2i.yolov11
+    enabled: true
+    class_map:
+      onion: bawang_merah
+
+  - name: bawang_putih
+    path: C:\Users\ADMIN\Downloads\Compressed\dataset-v2-10kelas\bawang putih.v1i.yolov11
+    enabled: true
+    class_map:
+      bawang-putih: bawang_putih
+
+  - name: daging_sapi
+    path: C:\Users\ADMIN\Downloads\Compressed\dataset-v2-10kelas\Daging Sapi.v1i.yolov11
+    enabled: true
+    class_map:
+      Daging sapi: daging_sapi
+
+  - name: daging_ayam_ras
+    path: C:\Users\ADMIN\Downloads\Compressed\dataset-v2-10kelas\ayam.v1i.yolov11
+    enabled: true
+    class_map:
+      Ayam: daging_ayam_ras
+
+  # Isinya campuran telur coklat, putih, dan kehijauan serta konteks inkubator/penetasan.
+  # Disetujui dipakai apa adanya sebagai telur_ayam_ras (2026-10-18).
+  - name: telur_ayam_ras
+    path: C:\Users\ADMIN\Downloads\Compressed\dataset-v2-10kelas\egg.v1i.yolov11
+    enabled: true
+    class_map:
+      eggsDetect - v1 2024-05-07 8-16pm: telur_ayam_ras
+
+  - name: gula_pasir
+    path: C:\Users\ADMIN\Downloads\Compressed\dataset-v2-10kelas\gula pasir.v1i.yolov11
+    enabled: true
+    class_map:
+      gula-pasir: gula_pasir

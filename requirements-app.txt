@@ -1,0 +1,11 @@
+# Dependensi runtime untuk aplikasi REST API & scheduled scraper job (app/).
+# Pasang di virtual environment yang sama:
+#   .venv\Scripts\python -m pip install -r requirements-app.txt
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+beautifulsoup4>=4.12.0
+requests>=2.32.0
+firebase-admin>=6.5.0
+httpx>=0.27.0
+pytest>=8.0.0
