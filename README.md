@@ -1,6 +1,6 @@
-# Deteksi Bahan Pangan dengan YOLOv11n
+# HargAIn API — Deteksi Bahan Pangan YOLOv11n & Estimasi Harga
 
-Pipeline object detection untuk identifikasi **10 komoditas bahan pangan** menggunakan **YOLOv11 Nano (`yolo11n`)**, yang ditargetkan untuk di-deploy ke **Google Cloud Platform (GCP)** dan diintegrasikan dengan aplikasi mobile **Flutter**.
+Layanan object detection, scraping harga harian **SISKAPERBAPO Jawa Timur (Kabupaten Malang - Semua Pasar)**, dan estimasi belanja untuk **10 komoditas bahan pangan** menggunakan **YOLOv11 Nano (`yolo11n`)**, di-deploy ke **Microsoft Azure Container Apps** (via **GitHub Container Registry**) dengan penyimpanan cache harga di **Firebase Firestore** dan penjadwalan harian melalui **GitHub Actions**, untuk diintegrasikan dengan aplikasi mobile **Flutter**.
 
 Training dijalankan lokal di Windows dengan GPU NVIDIA GeForce RTX 2050 (VRAM 4 GB).
 
@@ -29,7 +29,8 @@ Evaluasi split **test** (`runs/evaluate/test_v18/metrics.json`):
 ## Struktur Folder
 
 ```text
-yolo-bahan-pangan/
+hargain-api/
+├── .github/workflows/               # CI/CD: build image ke GHCR & cron scraper harian (08:00 WIB)
 ├── .venv/                           # virtual environment (torch cu126 + ultralytics + fastapi)
 ├── app/                             # aplikasi layanan produksi (Layered Architecture)
 │   ├── main.py                      # entrypoint FastAPI (app factory, lifespan, CORS)
@@ -38,7 +39,7 @@ yolo-bahan-pangan/
 │   ├── schemas/                     # kontrak Pydantic request/response
 │   ├── services/                    # business logic (vision, scraper, price, estimation)
 │   ├── repositories/                # persistence adapters (Firebase Firestore & JSON lokal)
-│   └── jobs/                        # scheduled job harian (scrape_prices.py untuk Cloud Run Jobs)
+│   └── jobs/                        # scheduled job harian (scrape_prices.py untuk GitHub Actions / cron)
 ├── configs/
 │   └── roboflow_import.yaml         # pemetaan kelas ekspor Roboflow -> 10 kelas
 ├── data/
@@ -50,7 +51,7 @@ yolo-bahan-pangan/
 │   └── evaluate/test_v18/           # hasil evaluasi split test v18
 ├── scripts/                         # pipeline ML (import, audit, split, train, evaluate, predict)
 ├── tests/                           # pengujian otomatis API, scraper, estimasi, & Firestore
-├── Dockerfile                       # image tunggal Cloud Run Service & Cloud Run Jobs
+├── Dockerfile                       # image produksi CPU-only (Azure Container Apps / Docker)
 ├── .dockerignore
 ├── .env.example
 ├── requirements.txt                 # dependensi training YOLOv11 (CUDA)
