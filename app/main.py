@@ -41,8 +41,8 @@ def create_app(
     application = FastAPI(
         title="HargAIn API",
         description=(
-            "REST API identifikasi bahan pangan berbasis YOLOv11n, web scraping harga "
-            "SISKAPERBAPO Jawa Timur (Kabupaten Malang - Semua Pasar), dan kalkulasi estimasi belanja."
+            "REST API identifikasi bahan pangan berbasis YOLOv11n, pengambilan harga "
+            "PIHPS Bank Indonesia (Kota Malang - Pasar Tradisional), dan kalkulasi estimasi belanja."
         ),
         version="1.0.0",
         lifespan=lifespan,

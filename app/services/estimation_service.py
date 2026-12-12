@@ -13,7 +13,7 @@ from app.services.price_service import PriceService
 
 def build_price_metadata(price_data: dict[str, Any], dari_cache: bool, peringatan: str | None) -> dict[str, Any]:
     return {
-        "sumber": price_data.get("sumber", "SISKAPERBAPO Jawa Timur"),
+        "sumber": price_data.get("sumber", "PIHPS Bank Indonesia"),
         "wilayah": price_data.get("wilayah"),
         "pasar": price_data.get("pasar"),
         "daftar_pasar": price_data.get("daftar_pasar"),

@@ -1,29 +1,31 @@
-"""Layanan web scraping dan parsing tabel harga SISKAPERBAPO Jawa Timur."""
+"""Layanan pengambilan & parsing data harga pangan dari PIHPS Bank Indonesia (Kota Malang)."""
 
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import requests
-from bs4 import BeautifulSoup
 
 from app.core.config import (
     COMMODITY_MAPPINGS,
-    DEFAULT_KABKOTA_CODE,
-    DEFAULT_PASAR_CODE,
+    DEFAULT_LOOKBACK_DAYS,
     DEFAULT_PASAR_LABEL,
+    DEFAULT_PRICE_TYPE_ID,
+    DEFAULT_PROVINCE_ID,
+    DEFAULT_REGENCY_ID,
     DEFAULT_WILAYAH_LABEL,
+    PIHPS_GRID_URL,
+    PIHPS_PAGE_URL,
+    PIHPS_SOURCE_NAME,
     REQUEST_TIMEOUT_SECONDS,
-    SISKAPERBAPO_PAGE_URL,
-    SISKAPERBAPO_TABLE_URL,
     WIB_TZ,
 )
 
 
 class ScraperError(RuntimeError):
-    """Kesalahan saat mengambil atau mem-parsing data dari SISKAPERBAPO."""
+    """Kesalahan saat mengambil atau mem-parsing data dari PIHPS Bank Indonesia."""
 
 
 def now_wib() -> datetime:
@@ -35,16 +37,19 @@ def today_wib_str() -> str:
 
 
 def _normalize_name(text: str) -> str:
-    cleaned = re.sub(r"^\s*-\s*", "", text or "")
-    return re.sub(r"\s+", " ", cleaned).strip().lower()
+    return re.sub(r"\s+", " ", (text or "")).strip().lower()
 
 
-def parse_rupiah_int(raw_text: str) -> int | None:
-    """Konversi format angka Indonesia (mis. '137.600', '-1.200') ke integer."""
-    if not raw_text:
+def parse_rupiah_int(raw_text: Any) -> int | None:
+    """Konversi format angka PIHPS/Indonesia (mis. '45,000', '138.750', '-1,200') ke integer."""
+    if raw_text is None:
         return None
-    text = raw_text.strip()
-    if not text or text in {"-", "N/A"}:
+    if isinstance(raw_text, bool):
+        return None
+    if isinstance(raw_text, (int, float)):
+        return int(round(raw_text))
+    text = str(raw_text).strip()
+    if not text or text in {"-", "N/A", "null", "None"}:
         return None
     negative = text.startswith("-")
     digits = re.sub(r"[^\d]", "", text)
@@ -54,87 +59,120 @@ def parse_rupiah_int(raw_text: str) -> int | None:
     return -value if negative else value
 
 
-def parse_siskaperbapo_html(
-    html: str,
+def _parse_pihps_date_key(key: str) -> date | None:
+    """Parse kolom tanggal PIHPS format 'DD/MM/YYYY' menjadi objek date."""
+    match = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", key.strip())
+    if not match:
+        return None
+    day, month, year = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _extract_latest_two_prices(row: dict[str, Any], sorted_date_cols: list[tuple[date, str]]) -> tuple[int | None, str | None, int | None]:
+    """Ambil (harga_terbaru, tanggal_iso_terbaru, harga_sebelumnya) dari kolom tanggal PIHPS."""
+    valid_points: list[tuple[str, int]] = []
+    for dt, col_key in sorted_date_cols:
+        val = parse_rupiah_int(row.get(col_key))
+        if val is not None and val > 0:
+            valid_points.append((dt.isoformat(), val))
+
+    if not valid_points:
+        return None, None, None
+
+    latest_date, latest_price = valid_points[-1]
+    prev_price = valid_points[-2][1] if len(valid_points) >= 2 else None
+    return latest_price, latest_date, prev_price
+
+
+def parse_pihps_grid_payload(
+    payload: dict[str, Any],
     requested_date: str,
-    kabkota: str = DEFAULT_KABKOTA_CODE,
-    pasar: str = DEFAULT_PASAR_CODE,
+    province_id: int = DEFAULT_PROVINCE_ID,
+    regency_id: int = DEFAULT_REGENCY_ID,
+    price_type_id: int = DEFAULT_PRICE_TYPE_ID,
 ) -> dict[str, Any]:
-    """Parse HTML tabel dari endpoint tabel.nodesign dan petakan ke 10 kelas model."""
-    soup = BeautifulSoup(html, "html.parser")
-    table = soup.find("table")
-    if table is None:
-        raise ScraperError("Struktur HTML SISKAPERBAPO berubah: elemen <table> tidak ditemukan.")
+    """Parse JSON respons PIHPS GetGridDataDaerah dan petakan ke 10 kelas model."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise ScraperError("Struktur respons PIHPS berubah: field 'data' bukan list yang valid.")
 
-    header_el = soup.find("h3", class_="page-header")
-    header_text = header_el.get_text(" ", strip=True) if header_el else ""
-    date_match = re.search(r"(\d{4}-\d{2}-\d{2})", header_text)
-    tanggal_data = date_match.group(1) if date_match else requested_date
+    rows: list[dict[str, Any]] = payload["data"]
+    if not rows:
+        raise ScraperError("PIHPS mengembalikan data kosong untuk rentang tanggal dan wilayah tersebut.")
 
-    pasar_el = soup.find("div", class_="pasar")
-    daftar_pasar = None
-    if pasar_el:
-        raw_pasar = pasar_el.get_text(" ", strip=True)
-        daftar_pasar = re.sub(r"^Pasar\s*:\s*", "", raw_pasar, flags=re.IGNORECASE).strip()
+    # Kumpulkan seluruh kolom tanggal (format DD/MM/YYYY) dan urutkan kronologis
+    date_col_map: dict[date, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for key in row:
+            parsed_dt = _parse_pihps_date_key(str(key))
+            if parsed_dt is not None:
+                date_col_map[parsed_dt] = str(key)
+
+    sorted_date_cols = sorted(date_col_map.items(), key=lambda item: item[0])
+    if not sorted_date_cols:
+        raise ScraperError("Tidak ada kolom tanggal harga (DD/MM/YYYY) pada respons PIHPS.")
 
     all_rows: list[dict[str, Any]] = []
     by_normalized_name: dict[str, dict[str, Any]] = {}
+    latest_dates_seen: list[str] = []
 
-    for tr in table.find_all("tr"):
-        tds = tr.find_all("td")
-        if len(tds) < 5:
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("name") or "").strip()
+        if not name:
             continue
 
-        name_cell = tds[1]
-        tooltip_span = name_cell.find(attrs={"data-commodity-id": True})
-        commodity_id = str(tooltip_span["data-commodity-id"]) if tooltip_span else None
+        harga_sekarang, tanggal_baris, harga_kemarin = _extract_latest_two_prices(row, sorted_date_cols)
+        if tanggal_baris:
+            latest_dates_seen.append(tanggal_baris)
 
-        raw_name = name_cell.get_text(" ", strip=True)
-        clean_name = re.sub(r"^\s*-\s*", "", raw_name).strip()
-        satuan = tds[2].get_text(" ", strip=True)
-        harga_kemarin = parse_rupiah_int(tds[3].get_text(" ", strip=True))
-        harga_sekarang = parse_rupiah_int(tds[4].get_text(" ", strip=True))
-        perubahan_rp = parse_rupiah_int(tds[5].get_text(" ", strip=True)) if len(tds) > 5 else None
-        perubahan_persen = tds[6].get_text(" ", strip=True) if len(tds) > 6 else None
-
-        if not clean_name or not satuan:
-            continue
+        perubahan_rp = (
+            harga_sekarang - harga_kemarin
+            if harga_sekarang is not None and harga_kemarin is not None
+            else None
+        )
+        perubahan_persen = None
+        if perubahan_rp is not None and harga_kemarin and harga_kemarin > 0:
+            pct = (perubahan_rp / harga_kemarin) * 100.0
+            perubahan_persen = f"{pct:.2f}%".replace(".", ",")
 
         row_data = {
-            "commodity_id": commodity_id,
-            "nama_komoditas": clean_name,
-            "satuan": satuan.lower(),
+            "commodity_id": str(row.get("id") or row.get("no") or ""),
+            "nama_komoditas": name,
+            "satuan": "kg",
             "harga_kemarin": harga_kemarin,
             "harga_sekarang": harga_sekarang,
             "perubahan_rp": perubahan_rp,
-            "perubahan_persen": perubahan_persen or None,
+            "perubahan_persen": perubahan_persen,
+            "tanggal_data": tanggal_baris,
         }
         all_rows.append(row_data)
-        by_normalized_name[_normalize_name(clean_name)] = row_data
+        by_normalized_name[_normalize_name(name)] = row_data
 
     if not all_rows:
-        raise ScraperError(
-            "Tidak ada baris komoditas valid yang berhasil diekstrak dari SISKAPERBAPO."
-        )
+        raise ScraperError("Tidak ada baris komoditas valid yang berhasil diekstrak dari PIHPS.")
 
+    tanggal_data = max(latest_dates_seen) if latest_dates_seen else requested_date
     waktu_pembaruan = now_wib().isoformat(timespec="seconds")
-    wilayah_label = DEFAULT_WILAYAH_LABEL if kabkota == DEFAULT_KABKOTA_CODE else kabkota
-    pasar_label = DEFAULT_PASAR_LABEL if pasar == "" else pasar
+    wilayah_label = DEFAULT_WILAYAH_LABEL if regency_id == DEFAULT_REGENCY_ID else f"regency_{regency_id}"
+    pasar_label = DEFAULT_PASAR_LABEL if price_type_id == DEFAULT_PRICE_TYPE_ID else f"price_type_{price_type_id}"
 
     mapped_commodities: dict[str, dict[str, Any]] = {}
     valid_mapped_count = 0
 
     for mapping in COMMODITY_MAPPINGS:
-        candidates: list[str] = []
-        if mapping.nama_siskaperbapo:
-            candidates.append(_normalize_name(mapping.nama_siskaperbapo))
-        candidates.extend(_normalize_name(alias) for alias in mapping.siskaperbapo_aliases)
-
+        candidates = [_normalize_name(mapping.nama_pihps)]
+        candidates.extend(_normalize_name(alias) for alias in mapping.pihps_aliases)
         matched_row = next((by_normalized_name[c] for c in candidates if c in by_normalized_name), None)
 
         if matched_row is None:
             mapped_commodities[mapping.nama_kelas] = {
-                "id_komoditas": f"{kabkota}:{mapping.nama_kelas}",
+                "id_komoditas": f"pihps_{regency_id}:{mapping.nama_kelas}",
                 "nama_kelas_model": mapping.nama_kelas,
                 "label_tampilan": mapping.label_tampilan,
                 "nama_komoditas_sumber": None,
@@ -148,24 +186,20 @@ def parse_siskaperbapo_html(
                 "tanggal_data": tanggal_data,
                 "waktu_pembaruan": waktu_pembaruan,
                 "harga_tersedia": False,
-                "keterangan": "Komoditas belum tersedia pada data SISKAPERBAPO Kabupaten Malang.",
+                "keterangan": f"Komoditas belum tersedia pada data PIHPS {wilayah_label}.",
             }
             continue
 
         harga_sekarang = matched_row["harga_sekarang"]
-        satuan = matched_row["satuan"]
-        is_valid_price = harga_sekarang is not None and harga_sekarang > 0 and satuan == "kg"
-
+        is_valid_price = harga_sekarang is not None and harga_sekarang > 0
         if is_valid_price:
             valid_mapped_count += 1
             keterangan = None
-        elif satuan != "kg":
-            keterangan = f"Satuan sumber bukan kg ({satuan}); tidak digunakan untuk estimasi per kg."
         else:
-            keterangan = "Harga pada sumber tidak valid atau bernilai nol."
+            keterangan = "Harga pada sumber PIHPS tidak valid atau belum dipublikasikan."
 
         mapped_commodities[mapping.nama_kelas] = {
-            "id_komoditas": f"{kabkota}:{matched_row['commodity_id'] or mapping.nama_kelas}",
+            "id_komoditas": f"pihps_{regency_id}:{mapping.nama_kelas}",
             "nama_kelas_model": mapping.nama_kelas,
             "label_tampilan": mapping.label_tampilan,
             "nama_komoditas_sumber": matched_row["nama_komoditas"],
@@ -173,10 +207,10 @@ def parse_siskaperbapo_html(
             "harga_kemarin": matched_row["harga_kemarin"],
             "perubahan_rp": matched_row["perubahan_rp"],
             "perubahan_persen": matched_row["perubahan_persen"],
-            "satuan": satuan,
+            "satuan": "kg",
             "wilayah": wilayah_label,
             "pasar": pasar_label,
-            "tanggal_data": tanggal_data,
+            "tanggal_data": matched_row["tanggal_data"] or tanggal_data,
             "waktu_pembaruan": waktu_pembaruan,
             "harga_tersedia": is_valid_price,
             "keterangan": keterangan,
@@ -184,17 +218,18 @@ def parse_siskaperbapo_html(
 
     if valid_mapped_count == 0:
         raise ScraperError(
-            "Validasi gagal: tidak ada satupun komoditas penelitian yang memiliki harga valid."
+            "Validasi gagal: tidak ada satupun komoditas penelitian yang memiliki harga valid di PIHPS."
         )
 
     return {
-        "sumber": "SISKAPERBAPO Jawa Timur",
-        "url_sumber": SISKAPERBAPO_PAGE_URL,
-        "kabkota": kabkota,
+        "sumber": PIHPS_SOURCE_NAME,
+        "url_sumber": PIHPS_PAGE_URL,
+        "province_id": province_id,
+        "regency_id": regency_id,
+        "price_type_id": price_type_id,
         "wilayah": wilayah_label,
-        "pasar_kode": pasar,
         "pasar": pasar_label,
-        "daftar_pasar": daftar_pasar,
+        "daftar_pasar": f"{pasar_label} ({wilayah_label})",
         "tanggal_data": tanggal_data,
         "waktu_pembaruan": waktu_pembaruan,
         "jumlah_komoditas_valid": valid_mapped_count,
@@ -203,51 +238,73 @@ def parse_siskaperbapo_html(
     }
 
 
-class SiskaperbapoScraperService:
-    """Klien HTTP untuk mengambil dan mem-parsing tabel harga SISKAPERBAPO."""
+class PihpsScraperService:
+    """Klien HTTP untuk mengambil tabel harga resmi dari PIHPS Bank Indonesia."""
 
     def __init__(self, timeout: float = REQUEST_TIMEOUT_SECONDS) -> None:
         self.timeout = timeout
 
-    def fetch_html(
+    def fetch_grid(
         self,
         tanggal: str | None = None,
-        kabkota: str = DEFAULT_KABKOTA_CODE,
-        pasar: str = DEFAULT_PASAR_CODE,
-    ) -> tuple[str, str]:
-        target_date = tanggal or today_wib_str()
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", target_date):
-            raise ValueError(f"Format tanggal harus YYYY-MM-DD, diterima: {target_date}")
+        province_id: int = DEFAULT_PROVINCE_ID,
+        regency_id: int = DEFAULT_REGENCY_ID,
+        price_type_id: int = DEFAULT_PRICE_TYPE_ID,
+        lookback_days: int = DEFAULT_LOOKBACK_DAYS,
+    ) -> tuple[dict[str, Any], str]:
+        target_date_str = tanggal or today_wib_str()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", target_date_str):
+            raise ValueError(f"Format tanggal harus YYYY-MM-DD, diterima: {target_date_str}")
 
-        payload = {
-            "tanggal": target_date,
-            "kabkota": kabkota,
-            "pasar": pasar,
+        end_dt = date.fromisoformat(target_date_str)
+        start_dt = end_dt - timedelta(days=max(lookback_days, 1))
+
+        params = {
+            "price_type_id": price_type_id,
+            "comcat_id": "",
+            "province_id": province_id,
+            "regency_id": regency_id,
+            "market_id": "",
+            "tipe_laporan": 1,
+            "start_date": start_dt.isoformat(),
+            "end_date": end_dt.isoformat(),
         }
         headers = {
-            "User-Agent": "HargAIn-Service/1.0 (+https://siskaperbapo.jatimprov.go.id)",
-            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "Mozilla/5.0 (compatible; HargAIn-Service/1.0)",
             "X-Requested-With": "XMLHttpRequest",
-            "Referer": SISKAPERBAPO_PAGE_URL,
+            "Referer": PIHPS_PAGE_URL,
         }
         try:
-            response = requests.post(
-                SISKAPERBAPO_TABLE_URL,
-                data=payload,
+            response = requests.get(
+                PIHPS_GRID_URL,
+                params=params,
                 headers=headers,
                 timeout=self.timeout,
             )
             response.raise_for_status()
-        except requests.RequestException as exc:
-            raise ScraperError(f"Gagal mengakses SISKAPERBAPO: {exc}") from exc
+            payload = response.json()
+        except (requests.RequestException, ValueError) as exc:
+            raise ScraperError(f"Gagal mengakses PIHPS Bank Indonesia: {exc}") from exc
 
-        return response.text, target_date
+        return payload, target_date_str
 
     def scrape(
         self,
         tanggal: str | None = None,
-        kabkota: str = DEFAULT_KABKOTA_CODE,
-        pasar: str = DEFAULT_PASAR_CODE,
+        province_id: int = DEFAULT_PROVINCE_ID,
+        regency_id: int = DEFAULT_REGENCY_ID,
+        price_type_id: int = DEFAULT_PRICE_TYPE_ID,
     ) -> dict[str, Any]:
-        html, used_date = self.fetch_html(tanggal=tanggal, kabkota=kabkota, pasar=pasar)
-        return parse_siskaperbapo_html(html, requested_date=used_date, kabkota=kabkota, pasar=pasar)
+        payload, used_date = self.fetch_grid(
+            tanggal=tanggal,
+            province_id=province_id,
+            regency_id=regency_id,
+            price_type_id=price_type_id,
+        )
+        return parse_pihps_grid_payload(
+            payload,
+            requested_date=used_date,
+            province_id=province_id,
+            regency_id=regency_id,
+            price_type_id=price_type_id,
+        )

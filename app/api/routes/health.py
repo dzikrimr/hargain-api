@@ -28,6 +28,6 @@ def health_check(
         "price_cache_available": cached is not None,
         "price_tanggal_data": cached.get("tanggal_data") if cached else None,
         "price_waktu_pembaruan": cached.get("waktu_pembaruan") if cached else None,
-        "wilayah": cached.get("wilayah") if cached else "Kabupaten Malang",
-        "pasar": cached.get("pasar") if cached else "Semua Pasar",
+        "wilayah": cached.get("wilayah") if cached else "Kota Malang",
+        "pasar": cached.get("pasar") if cached else "Pasar Tradisional",
     }

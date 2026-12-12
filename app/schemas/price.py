@@ -28,21 +28,22 @@ class CommodityPriceInfo(BaseModel):
 
 
 class PriceRefreshRequest(BaseModel):
-    """Parameter opsional untuk memicu scraping SISKAPERBAPO."""
+    """Parameter opsional untuk memicu scraping PIHPS Bank Indonesia."""
 
     tanggal: str | None = Field(
         default=None,
-        description="Format YYYY-MM-DD. Kosongkan untuk tanggal hari ini (WIB).",
+        description="Format YYYY-MM-DD (akhir rentang 7 hari). Kosongkan untuk hari ini (WIB).",
     )
-    kabkota: str = Field(default="malangkab", description="Kode kab/kota SISKAPERBAPO.")
-    pasar: str = Field(default="", description="ID pasar. Kosongkan untuk Semua Pasar.")
+    province_id: int = Field(default=16, description="ID Provinsi PIHPS (16 = Jawa Timur).")
+    regency_id: int = Field(default=43, description="ID Kab/Kota PIHPS (43 = Kota Malang).")
+    price_type_id: int = Field(default=1, description="Tipe pasar PIHPS (1 = Pasar Tradisional).")
 
 
 class PriceListResponse(BaseModel):
     """Respons daftar harga acuan dari penyimpanan/cache."""
 
     status: str = "success"
-    sumber: str = "SISKAPERBAPO Jawa Timur"
+    sumber: str = "PIHPS Bank Indonesia"
     wilayah: str
     pasar: str
     daftar_pasar: str | None = None

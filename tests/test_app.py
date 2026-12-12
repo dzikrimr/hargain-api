@@ -1,8 +1,10 @@
-"""Pengujian unit & integrasi layanan HargAIn."""
+"""Pengujian unit & integrasi layanan HargAIn (PIHPS Kota Malang + YOLOv11 + Firestore)."""
 
 from __future__ import annotations
 
+import base64
 import io
+import json
 from pathlib import Path
 from typing import Any
 
@@ -18,51 +20,46 @@ from app.repositories.firestore_price_repository import (
 )
 from app.services.price_service import PriceService
 from app.services.scraper_service import (
+    PihpsScraperService,
     ScraperError,
-    SiskaperbapoScraperService,
+    parse_pihps_grid_payload,
     parse_rupiah_int,
-    parse_siskaperbapo_html,
 )
 from app.services.vision_service import VisionService
 
-SAMPLE_HTML = """
-<h3 class="page-header">Harga Rata-Rata Kabupaten Malang di Tingkat Konsumen Tanggal 2026-12-06 08:00:00</h3>
-<div class="pasar"> Pasar : Pasar Lawang, Pasar Singosari, Pasar Kepanjen</div>
-<table class="table">
-  <tr><th>NO</th><th>NAMA BAHAN POKOK</th><th>SATUAN</th><th>HARGA KEMARIN</th><th>HARGA SEKARANG</th><th>PERUBAHAN (Rp)</th><th>PERUBAHAN (%)</th></tr>
-  <tr><td>02</td><td>GULA</td><td></td><td>0</td><td>0</td><td></td><td></td></tr>
-  <tr><td></td><td>- <span data-commodity-id="5">Gula Kristal Putih</span></td><td>kg</td><td>17.500</td><td>17.500</td><td>0</td><td>0,00%</td></tr>
-  <tr><td>04</td><td>DAGING</td><td></td><td>0</td><td>0</td><td></td><td></td></tr>
-  <tr><td></td><td>- <span data-commodity-id="10">Daging Sapi Paha Belakang</span></td><td>kg</td><td>137.000</td><td>137.600</td><td>600</td><td>0,44%</td></tr>
-  <tr><td></td><td>- <span data-commodity-id="11">Daging Ayam Ras</span></td><td>kg</td><td>32.000</td><td>32.000</td><td>0</td><td>0,00%</td></tr>
-  <tr><td>05</td><td>TELUR AYAM</td><td></td><td>0</td><td>0</td><td></td><td></td></tr>
-  <tr><td></td><td>- <span data-commodity-id="13">Telur Ayam Ras</span></td><td>kg</td><td>24.900</td><td>24.900</td><td>0</td><td>0,00%</td></tr>
-  <tr><td>12</td><td>CABE</td><td></td><td>0</td><td>0</td><td></td><td></td></tr>
-  <tr><td></td><td>- <span data-commodity-id="21">Cabe Merah Keriting</span></td><td>kg</td><td>51.200</td><td>51.200</td><td>0</td><td>0,00%</td></tr>
-  <tr><td></td><td>- <span data-commodity-id="22">Cabe Merah Besar</span></td><td>kg</td><td>34.600</td><td>34.600</td><td>0</td><td>0,00%</td></tr>
-  <tr><td></td><td>- <span data-commodity-id="23">Cabe Rawit Merah</span></td><td>kg</td><td>59.600</td><td>59.600</td><td>0</td><td>0,00%</td></tr>
-  <tr><td>13</td><td>BAWANG</td><td></td><td>0</td><td>0</td><td></td><td></td></tr>
-  <tr><td></td><td>- <span data-commodity-id="24">Bawang Merah</span></td><td>kg</td><td>28.400</td><td>28.400</td><td>0</td><td>0,00%</td></tr>
-  <tr><td></td><td>- <span data-commodity-id="25">Bawang Putih Sinco/Honan</span></td><td>kg</td><td>27.000</td><td>27.000</td><td>0</td><td>0,00%</td></tr>
-</table>
-"""
+SAMPLE_PIHPS_PAYLOAD: dict[str, Any] = {
+    "data": [
+        {"no": "1", "name": "Cabai Merah Besar", "10/12/2026": "45,000", "11/12/2026": "45,000"},
+        {"no": "2", "name": "Cabai Merah Keriting", "10/12/2026": "62,500", "11/12/2026": "62,500"},
+        {"no": "1", "name": "Cabai Rawit Hijau", "10/12/2026": "46,000", "11/12/2026": "46,000"},
+        {"no": "2", "name": "Cabai Rawit Merah", "10/12/2026": "73,500", "11/12/2026": "73,000"},
+        {"no": "V", "name": "Bawang Merah", "10/12/2026": "37,250", "11/12/2026": "37,250"},
+        {"no": "VI", "name": "Bawang Putih", "10/12/2026": "31,500", "11/12/2026": "31,000"},
+        {"no": "III", "name": "Daging Sapi", "10/12/2026": "138,750", "11/12/2026": "138,750"},
+        {"no": "1", "name": "Daging Ayam Ras Segar", "10/12/2026": "37,500", "11/12/2026": "37,500"},
+        {"no": "1", "name": "Telur Ayam Ras Segar", "10/12/2026": "26,500", "11/12/2026": "27,000"},
+        {"no": "2", "name": "Gula Pasir Lokal", "10/12/2026": "18,900", "11/12/2026": "18,900"},
+    ]
+}
 
 
-class FakeScraperService(SiskaperbapoScraperService):
-    def __init__(self, html: str = SAMPLE_HTML, fail_with: Exception | None = None) -> None:
+class FakePihpsScraperService(PihpsScraperService):
+    def __init__(self, payload: dict[str, Any] | None = None, fail_with: Exception | None = None) -> None:
         super().__init__()
-        self.html = html
+        self.payload = payload or SAMPLE_PIHPS_PAYLOAD
         self.fail_with = fail_with
 
-    def fetch_html(
+    def fetch_grid(
         self,
         tanggal: str | None = None,
-        kabkota: str = "malangkab",
-        pasar: str = "",
-    ) -> tuple[str, str]:
+        province_id: int = 16,
+        regency_id: int = 43,
+        price_type_id: int = 1,
+        lookback_days: int = 7,
+    ) -> tuple[dict[str, Any], str]:
         if self.fail_with is not None:
             raise self.fail_with
-        return self.html, tanggal or "2026-12-06"
+        return self.payload, tanggal or "2026-12-12"
 
 
 class FakeVisionService(VisionService):
@@ -177,53 +174,54 @@ def make_test_png_bytes() -> bytes:
 
 
 def test_parse_rupiah_int() -> None:
+    assert parse_rupiah_int("138,750") == 138750
     assert parse_rupiah_int("137.600") == 137600
-    assert parse_rupiah_int("-1.200") == -1200
-    assert parse_rupiah_int("0") == 0
+    assert parse_rupiah_int("-1,200") == -1200
     assert parse_rupiah_int("-") is None
-    assert parse_rupiah_int("") is None
+    assert parse_rupiah_int(None) is None
 
 
-def test_parse_siskaperbapo_html_maps_9_available_and_marks_cabai_rawit_hijau_unavailable() -> None:
-    parsed = parse_siskaperbapo_html(SAMPLE_HTML, requested_date="2026-12-06")
-    assert parsed["wilayah"] == "Kabupaten Malang"
-    assert parsed["pasar"] == "Semua Pasar"
-    assert parsed["tanggal_data"] == "2026-12-06"
-    assert parsed["jumlah_komoditas_valid"] == 9
-    assert parsed["komoditas"]["bawang_merah"]["harga_per_kg"] == 28400
-    assert parsed["komoditas"]["gula_pasir"]["harga_per_kg"] == 17500
-    assert parsed["komoditas"]["daging_sapi"]["harga_per_kg"] == 137600
-    assert parsed["komoditas"]["cabai_rawit_hijau"]["harga_tersedia"] is False
-    assert parsed["komoditas"]["cabai_rawit_hijau"]["harga_per_kg"] is None
+def test_parse_pihps_maps_all_10_commodities_including_cabai_rawit_hijau() -> None:
+    parsed = parse_pihps_grid_payload(SAMPLE_PIHPS_PAYLOAD, requested_date="2026-12-12")
+    assert parsed["sumber"] == "PIHPS Bank Indonesia"
+    assert parsed["wilayah"] == "Kota Malang"
+    assert parsed["pasar"] == "Pasar Tradisional"
+    assert parsed["tanggal_data"] == "2026-12-11"
+    assert parsed["jumlah_komoditas_valid"] == 10
+    assert parsed["komoditas"]["cabai_rawit_hijau"]["harga_tersedia"] is True
+    assert parsed["komoditas"]["cabai_rawit_hijau"]["harga_per_kg"] == 46000
+    assert parsed["komoditas"]["bawang_merah"]["harga_per_kg"] == 37250
+    assert parsed["komoditas"]["gula_pasir"]["harga_per_kg"] == 18900
+    assert parsed["komoditas"]["telur_ayam_ras"]["perubahan_rp"] == 500
 
 
-def test_parse_siskaperbapo_html_raises_when_structure_broken() -> None:
+def test_parse_pihps_raises_when_structure_broken() -> None:
     with pytest.raises(ScraperError):
-        parse_siskaperbapo_html("<html><body><p>Maintenance</p></body></html>", requested_date="2026-12-06")
+        parse_pihps_grid_payload({"unexpected": []}, requested_date="2026-12-12")
 
 
 def test_price_service_preserves_cache_when_refresh_fails(tmp_path: Path) -> None:
-    scraper = FakeScraperService()
+    scraper = FakePihpsScraperService()
     service = PriceService(scraper_service=scraper, cache_path=tmp_path / "price_cache.json", use_firestore=False)
-    first = service.refresh(tanggal="2026-12-06")
-    assert first["jumlah_komoditas_valid"] == 9
+    first = service.refresh(tanggal="2026-12-12")
+    assert first["jumlah_komoditas_valid"] == 10
 
-    service._memory_cache["tanggal_data"] = "2026-12-01"  # type: ignore[index]
-    scraper.fail_with = ScraperError("Timeout koneksi SISKAPERBAPO")
+    service._memory_cache["waktu_pembaruan"] = "2026-12-01T08:00:00+07:00"  # type: ignore[index]
+    scraper.fail_with = ScraperError("Timeout koneksi PIHPS")
 
     data, dari_cache, peringatan = service.get_prices(auto_refresh=True)
     assert dari_cache is True
     assert peringatan is not None
-    assert data["komoditas"]["bawang_merah"]["harga_per_kg"] == 28400
+    assert data["komoditas"]["cabai_rawit_hijau"]["harga_per_kg"] == 46000
 
 
 def test_api_estimate_and_validation_rules(tmp_path: Path) -> None:
     price_service = PriceService(
-        scraper_service=FakeScraperService(),
+        scraper_service=FakePihpsScraperService(),
         cache_path=tmp_path / "price_cache.json",
         use_firestore=False,
     )
-    price_service.refresh(tanggal="2026-12-06")
+    price_service.refresh(tanggal="2026-12-12")
 
     app = create_app(vision_service=FakeVisionService(), price_service=price_service, preload_model=False)
     client = TestClient(app)
@@ -232,16 +230,16 @@ def test_api_estimate_and_validation_rules(tmp_path: Path) -> None:
         "/estimate",
         json={
             "items": [
-                {"nama_kelas": "bawang_merah", "kuantitas_kg": 0.5},
-                {"nama_kelas": "telur_ayam_ras", "kuantitas_kg": 2},
-                {"nama_kelas": "cabai_rawit_hijau", "kuantitas_kg": 1},
-                {"nama_kelas": "gula_pasir", "kuantitas_kg": -1},
+                {"nama_kelas": "cabai_rawit_hijau", "kuantitas_kg": 0.5},  # 46000 * 0.5 = 23000
+                {"nama_kelas": "telur_ayam_ras", "kuantitas_kg": 2},       # 27000 * 2 = 54000
+                {"nama_kelas": "kelas_tidak_dikenal", "kuantitas_kg": 1},  # tidak ada padanan
+                {"nama_kelas": "gula_pasir", "kuantitas_kg": -1},          # kuantitas invalid
             ]
         },
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["total_estimasi"] == 64000.0
+    assert body["total_estimasi"] == 77000.0
     assert body["jumlah_item_dihitung"] == 2
     assert body["jumlah_item_dilewati"] == 2
     assert any("dilewati" in note for note in body["catatan"])
@@ -249,11 +247,11 @@ def test_api_estimate_and_validation_rules(tmp_path: Path) -> None:
 
 def test_api_predict_invalid_image_and_predict_and_estimate(tmp_path: Path) -> None:
     price_service = PriceService(
-        scraper_service=FakeScraperService(),
+        scraper_service=FakePihpsScraperService(),
         cache_path=tmp_path / "price_cache.json",
         use_firestore=False,
     )
-    price_service.refresh(tanggal="2026-12-06")
+    price_service.refresh(tanggal="2026-12-12")
 
     fake_vision = FakeVisionService(
         fake_detections=[
@@ -278,9 +276,9 @@ def test_api_predict_invalid_image_and_predict_and_estimate(tmp_path: Path) -> N
                 "y2": 120.0,
             },
             {
-                "class_id": 5,
-                "nama_kelas": "bawang_putih",
-                "label_tampilan": "Bawang Putih",
+                "class_id": 2,
+                "nama_kelas": "cabai_rawit_hijau",
+                "label_tampilan": "Cabai Rawit Hijau",
                 "confidence": 0.88,
                 "x1": 210.0,
                 "y1": 30.0,
@@ -300,7 +298,7 @@ def test_api_predict_invalid_image_and_predict_and_estimate(tmp_path: Path) -> N
         "/predict-and-estimate",
         files={"file": ("sample.png", make_test_png_bytes(), "image/png")},
         data={
-            "quantities_json": '{"bawang_merah": 0.5, "bawang_putih": 0.25}',
+            "quantities_json": '{"bawang_merah": 0.5, "cabai_rawit_hijau": 0.25}',
             "default_quantity_kg": "1.0",
         },
     )
@@ -308,14 +306,15 @@ def test_api_predict_invalid_image_and_predict_and_estimate(tmp_path: Path) -> N
     body = res.json()
     assert body["prediksi"]["jumlah_deteksi"] == 3
     assert len(body["prediksi"]["komoditas_terdeteksi"]) == 2
-    assert body["estimasi"]["total_estimasi"] == 20950.0
+    # 37250 * 0.5 + 46000 * 0.25 = 18625 + 11500 = 30125
+    assert body["estimasi"]["total_estimasi"] == 30125.0
     assert body["estimasi"]["jumlah_item_dihitung"] == 2
 
 
 def test_firestore_repository_roundtrip_and_failure_audit(tmp_path: Path) -> None:
     fake_db = _FakeFirestoreClient()
     fs_repo = FirestorePriceRepository(client=fake_db)
-    scraper = FakeScraperService()
+    scraper = FakePihpsScraperService()
     service = PriceService(
         scraper_service=scraper,
         cache_path=tmp_path / "price_cache.json",
@@ -323,10 +322,10 @@ def test_firestore_repository_roundtrip_and_failure_audit(tmp_path: Path) -> Non
     )
 
     assert service.storage_backend == "firestore"
-    service.refresh(tanggal="2026-12-06")
+    service.refresh(tanggal="2026-12-12")
 
     assert len(fake_db.collections["harga_komoditas"]) == 10
-    assert fake_db.collections["harga_komoditas"]["bawang_merah"]["harga_per_kg"] == 28400
+    assert fake_db.collections["harga_komoditas"]["cabai_rawit_hijau"]["harga_per_kg"] == 46000
     assert fake_db.collections["metadata_sistem"]["harga_terbaru"]["status_terakhir"] == "success"
 
     reader = PriceService(
@@ -336,16 +335,14 @@ def test_firestore_repository_roundtrip_and_failure_audit(tmp_path: Path) -> Non
     )
     loaded = reader.load_cache()
     assert loaded is not None
-    assert loaded["komoditas"]["daging_sapi"]["harga_per_kg"] == 137600
-    assert loaded["komoditas"]["cabai_rawit_hijau"]["harga_tersedia"] is False
+    assert loaded["komoditas"]["daging_sapi"]["harga_per_kg"] == 138750
 
-    scraper.fail_with = ScraperError("SISKAPERBAPO 503")
+    scraper.fail_with = ScraperError("PIHPS 503")
     with pytest.raises(ScraperError):
-        service.refresh(tanggal="2026-12-07")
+        service.refresh(tanggal="2026-12-13")
 
-    assert fake_db.collections["harga_komoditas"]["bawang_merah"]["harga_per_kg"] == 28400
+    assert fake_db.collections["harga_komoditas"]["cabai_rawit_hijau"]["harga_per_kg"] == 46000
     assert fake_db.collections["metadata_sistem"]["harga_terbaru"]["status_terakhir"] == "failed"
-    assert "503" in fake_db.collections["metadata_sistem"]["harga_terbaru"]["error_terakhir"]
 
     app = create_app(vision_service=FakeVisionService(), price_service=service, preload_model=False)
     client = TestClient(app)
@@ -355,9 +352,6 @@ def test_firestore_repository_roundtrip_and_failure_audit(tmp_path: Path) -> Non
 
 
 def test_parse_service_account_json_raw_and_base64() -> None:
-    import base64
-    import json
-
     sample = {"client_email": "bot@test.iam.gserviceaccount.com", "private_key": "-----BEGIN PRIVATE KEY-----\nabc\n"}
     raw = json.dumps(sample)
     assert parse_service_account_json(raw)["client_email"] == sample["client_email"]

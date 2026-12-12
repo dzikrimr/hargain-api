@@ -13,14 +13,16 @@ import logging
 from typing import Any
 
 from app.core.config import (
-    DEFAULT_KABKOTA_CODE,
-    DEFAULT_PASAR_CODE,
     DEFAULT_PASAR_LABEL,
+    DEFAULT_PRICE_TYPE_ID,
+    DEFAULT_PROVINCE_ID,
+    DEFAULT_REGENCY_ID,
     DEFAULT_WILAYAH_LABEL,
     FIRESTORE_META_COLLECTION,
     FIRESTORE_META_DOC_ID,
     FIRESTORE_PRICES_COLLECTION,
-    SISKAPERBAPO_PAGE_URL,
+    PIHPS_PAGE_URL,
+    PIHPS_SOURCE_NAME,
     get_firebase_credentials_json,
     get_firebase_credentials_path,
     get_firestore_project_id,
@@ -118,11 +120,12 @@ class FirestorePriceRepository:
                 return None
 
             return {
-                "sumber": meta.get("sumber", "SISKAPERBAPO Jawa Timur"),
-                "url_sumber": meta.get("url_sumber", SISKAPERBAPO_PAGE_URL),
-                "kabkota": meta.get("kabkota", DEFAULT_KABKOTA_CODE),
+                "sumber": meta.get("sumber", PIHPS_SOURCE_NAME),
+                "url_sumber": meta.get("url_sumber", PIHPS_PAGE_URL),
+                "province_id": meta.get("province_id", DEFAULT_PROVINCE_ID),
+                "regency_id": meta.get("regency_id", DEFAULT_REGENCY_ID),
+                "price_type_id": meta.get("price_type_id", DEFAULT_PRICE_TYPE_ID),
                 "wilayah": meta.get("wilayah", DEFAULT_WILAYAH_LABEL),
-                "pasar_kode": meta.get("pasar_kode", DEFAULT_PASAR_CODE),
                 "pasar": meta.get("pasar", DEFAULT_PASAR_LABEL),
                 "daftar_pasar": meta.get("daftar_pasar"),
                 "tanggal_data": meta.get("tanggal_data"),
@@ -154,11 +157,12 @@ class FirestorePriceRepository:
                 batch.set(doc_ref, item)
 
             meta_doc = {
-                "sumber": payload.get("sumber", "SISKAPERBAPO Jawa Timur"),
-                "url_sumber": payload.get("url_sumber", SISKAPERBAPO_PAGE_URL),
-                "kabkota": payload.get("kabkota", DEFAULT_KABKOTA_CODE),
+                "sumber": payload.get("sumber", PIHPS_SOURCE_NAME),
+                "url_sumber": payload.get("url_sumber", PIHPS_PAGE_URL),
+                "province_id": payload.get("province_id", DEFAULT_PROVINCE_ID),
+                "regency_id": payload.get("regency_id", DEFAULT_REGENCY_ID),
+                "price_type_id": payload.get("price_type_id", DEFAULT_PRICE_TYPE_ID),
                 "wilayah": payload.get("wilayah", DEFAULT_WILAYAH_LABEL),
-                "pasar_kode": payload.get("pasar_kode", DEFAULT_PASAR_CODE),
                 "pasar": payload.get("pasar", DEFAULT_PASAR_LABEL),
                 "daftar_pasar": payload.get("daftar_pasar"),
                 "tanggal_data": payload.get("tanggal_data"),

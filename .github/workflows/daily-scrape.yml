@@ -1,4 +1,4 @@
-name: Daily SISKAPERBAPO Price Scrape
+name: Daily PIHPS Price Scrape
 
 on:
   schedule:
@@ -21,9 +21,9 @@ jobs:
       - name: Install lightweight scraper dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests beautifulsoup4 firebase-admin
+          pip install requests firebase-admin
 
-      - name: Run SISKAPERBAPO scraper (Kabupaten Malang - Semua Pasar) -> Firestore
+      - name: Run PIHPS scraper (Kota Malang - Pasar Tradisional) -> Firestore
         env:
           PRICE_STORAGE_BACKEND: firestore
           FIREBASE_CREDENTIALS_JSON: ${{ secrets.FIREBASE_CREDENTIALS_JSON }}

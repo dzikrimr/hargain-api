@@ -1,4 +1,4 @@
-"""Konfigurasi aplikasi dan pemetaan eksplisit 10 kelas YOLOv11 ke komoditas SISKAPERBAPO."""
+"""Konfigurasi aplikasi dan pemetaan eksplisit 10 kelas YOLOv11 ke komoditas PIHPS Bank Indonesia."""
 
 from __future__ import annotations
 
@@ -15,17 +15,21 @@ DEFAULT_MODEL_WEIGHTS = (
 
 try:
     WIB_TZ = ZoneInfo("Asia/Jakarta")
-except Exception: 
+except Exception:  # pragma: no cover - fallback bila tzdata Windows belum terpasang
     from datetime import timedelta, timezone
 
-    WIB_TZ = timezone(timedelta(hours=7)) 
+    WIB_TZ = timezone(timedelta(hours=7))  # type: ignore[assignment]
 
-SISKAPERBAPO_PAGE_URL = "https://siskaperbapo.jatimprov.go.id/harga/tabel"
-SISKAPERBAPO_TABLE_URL = "https://siskaperbapo.jatimprov.go.id/harga/tabel.nodesign"
-DEFAULT_KABKOTA_CODE = "malangkab"
-DEFAULT_WILAYAH_LABEL = "Kabupaten Malang"
-DEFAULT_PASAR_CODE = ""
-DEFAULT_PASAR_LABEL = "Semua Pasar"
+# Sumber data harga resmi: PIHPS Bank Indonesia (Kota Malang - Pasar Tradisional)
+PIHPS_SOURCE_NAME = "PIHPS Bank Indonesia"
+PIHPS_PAGE_URL = "https://www.bi.go.id/hargapangan/TabelHarga/PasarTradisionalDaerah"
+PIHPS_GRID_URL = "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataDaerah"
+DEFAULT_PROVINCE_ID = 16       # Jawa Timur
+DEFAULT_REGENCY_ID = 43        # Kota Malang
+DEFAULT_PRICE_TYPE_ID = 1      # Pasar Tradisional
+DEFAULT_WILAYAH_LABEL = "Kota Malang"
+DEFAULT_PASAR_LABEL = "Pasar Tradisional"
+DEFAULT_LOOKBACK_DAYS = 7      # Rentang hari untuk menangani akhir pekan / hari libur
 
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("SCRAPER_TIMEOUT_SECONDS", "20"))
 CACHE_TTL_HOURS = float(os.getenv("PRICE_CACHE_TTL_HOURS", "24"))
@@ -33,6 +37,7 @@ DEFAULT_CONF_THRESHOLD = float(os.getenv("DEFAULT_CONF", "0.25"))
 DEFAULT_IMGSZ = int(os.getenv("DEFAULT_IMGSZ", "640"))
 MAX_IMAGE_SIZE_BYTES = int(os.getenv("MAX_IMAGE_SIZE_BYTES", str(10 * 1024 * 1024)))
 
+# Konfigurasi Firebase Firestore (Subbab 4.4.5, 4.5.2, 4.5.3)
 FIRESTORE_PRICES_COLLECTION = os.getenv("FIRESTORE_PRICES_COLLECTION", "harga_komoditas")
 FIRESTORE_META_COLLECTION = os.getenv("FIRESTORE_META_COLLECTION", "metadata_sistem")
 FIRESTORE_META_DOC_ID = os.getenv("FIRESTORE_META_DOC_ID", "harga_terbaru")
@@ -43,78 +48,78 @@ class CommodityMapping:
     class_id: int
     nama_kelas: str
     label_tampilan: str
-    nama_siskaperbapo: str | None
-    siskaperbapo_aliases: tuple[str, ...] = ()
+    nama_pihps: str
+    pihps_aliases: tuple[str, ...] = ()
 
 
+# Urutan ID kelas mengikuti scripts/common.py (tidak boleh digeser).
+# Pemetaan eksplisit 10/10 komoditas sesuai Tabel 4.15 skripsi & verifikasi live PIHPS Kota Malang.
 COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
     CommodityMapping(
         class_id=0,
         nama_kelas="cabai_merah_besar",
         label_tampilan="Cabai Merah Besar",
-        nama_siskaperbapo="Cabe Merah Besar",
-        siskaperbapo_aliases=("cabai merah besar",),
+        nama_pihps="Cabai Merah Besar",
     ),
     CommodityMapping(
         class_id=1,
         nama_kelas="cabai_merah_keriting",
         label_tampilan="Cabai Merah Keriting",
-        nama_siskaperbapo="Cabe Merah Keriting",
-        siskaperbapo_aliases=("cabai merah keriting",),
+        nama_pihps="Cabai Merah Keriting",
     ),
     CommodityMapping(
         class_id=2,
         nama_kelas="cabai_rawit_hijau",
         label_tampilan="Cabai Rawit Hijau",
-        nama_siskaperbapo=None,
-        siskaperbapo_aliases=("cabe rawit hijau", "cabai rawit hijau"),
+        nama_pihps="Cabai Rawit Hijau",
     ),
     CommodityMapping(
         class_id=3,
         nama_kelas="cabai_rawit_merah",
         label_tampilan="Cabai Rawit Merah",
-        nama_siskaperbapo="Cabe Rawit Merah",
-        siskaperbapo_aliases=("cabai rawit merah",),
+        nama_pihps="Cabai Rawit Merah",
     ),
     CommodityMapping(
         class_id=4,
         nama_kelas="bawang_merah",
         label_tampilan="Bawang Merah",
-        nama_siskaperbapo="Bawang Merah",
+        nama_pihps="Bawang Merah",
+        pihps_aliases=("bawang merah ukuran sedang",),
     ),
     CommodityMapping(
         class_id=5,
         nama_kelas="bawang_putih",
         label_tampilan="Bawang Putih",
-        nama_siskaperbapo="Bawang Putih Sinco/Honan",
-        siskaperbapo_aliases=("bawang putih",),
+        nama_pihps="Bawang Putih",
+        pihps_aliases=("bawang putih ukuran sedang",),
     ),
     CommodityMapping(
         class_id=6,
         nama_kelas="daging_sapi",
         label_tampilan="Daging Sapi",
-        nama_siskaperbapo="Daging Sapi Paha Belakang",
-        siskaperbapo_aliases=("daging sapi",),
+        nama_pihps="Daging Sapi",
+        pihps_aliases=("daging sapi kualitas 1",),
     ),
     CommodityMapping(
         class_id=7,
         nama_kelas="daging_ayam_ras",
         label_tampilan="Daging Ayam Ras",
-        nama_siskaperbapo="Daging Ayam Ras",
-        siskaperbapo_aliases=("daging ayam broiler",),
+        nama_pihps="Daging Ayam Ras Segar",
+        pihps_aliases=("daging ayam",),
     ),
     CommodityMapping(
         class_id=8,
         nama_kelas="telur_ayam_ras",
         label_tampilan="Telur Ayam Ras",
-        nama_siskaperbapo="Telur Ayam Ras",
+        nama_pihps="Telur Ayam Ras Segar",
+        pihps_aliases=("telur ayam",),
     ),
     CommodityMapping(
         class_id=9,
         nama_kelas="gula_pasir",
         label_tampilan="Gula Pasir",
-        nama_siskaperbapo="Gula Kristal Putih",
-        siskaperbapo_aliases=("gula pasir lokal", "gula pasir dalam negeri"),
+        nama_pihps="Gula Pasir Lokal",
+        pihps_aliases=("gula pasir",),
     ),
 )
 
@@ -148,7 +153,7 @@ def get_firebase_credentials_path() -> str | None:
 
 
 def get_firebase_credentials_json() -> str | None:
-    """Service account JSON mentah atau base64 (untuk HF Spaces / GitHub Actions Secrets)."""
+    """Service account JSON mentah atau base64 (untuk Secrets CI/CD & Container Apps)."""
     value = os.getenv("FIREBASE_CREDENTIALS_JSON", "").strip()
     return value or None
 

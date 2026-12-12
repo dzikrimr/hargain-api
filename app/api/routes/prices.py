@@ -29,7 +29,7 @@ def get_prices(
     komoditas_list = [CommodityPriceInfo(**item) for item in data["komoditas"].values()]
     return PriceListResponse(
         status="success",
-        sumber=data.get("sumber", "SISKAPERBAPO Jawa Timur"),
+        sumber=data.get("sumber", "PIHPS Bank Indonesia"),
         wilayah=data["wilayah"],
         pasar=data["pasar"],
         daftar_pasar=data.get("daftar_pasar"),
@@ -49,7 +49,12 @@ def refresh_prices(
 ) -> PriceListResponse:
     req = body or PriceRefreshRequest()
     try:
-        data = prices.refresh(tanggal=req.tanggal, kabkota=req.kabkota, pasar=req.pasar)
+        data = prices.refresh(
+            tanggal=req.tanggal,
+            province_id=req.province_id,
+            regency_id=req.regency_id,
+            price_type_id=req.price_type_id,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ScraperError as exc:
@@ -58,7 +63,7 @@ def refresh_prices(
     komoditas_list = [CommodityPriceInfo(**item) for item in data["komoditas"].values()]
     return PriceListResponse(
         status="success",
-        sumber=data.get("sumber", "SISKAPERBAPO Jawa Timur"),
+        sumber=data.get("sumber", "PIHPS Bank Indonesia"),
         wilayah=data["wilayah"],
         pasar=data["pasar"],
         daftar_pasar=data.get("daftar_pasar"),

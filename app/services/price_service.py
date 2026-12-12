@@ -9,9 +9,10 @@ from typing import Any
 
 from app.core.config import (
     CACHE_TTL_HOURS,
-    DEFAULT_KABKOTA_CODE,
-    DEFAULT_PASAR_CODE,
     DEFAULT_PASAR_LABEL,
+    DEFAULT_PRICE_TYPE_ID,
+    DEFAULT_PROVINCE_ID,
+    DEFAULT_REGENCY_ID,
     DEFAULT_WILAYAH_LABEL,
     MAPPING_BY_CLASS,
     WIB_TZ,
@@ -23,28 +24,27 @@ from app.repositories.firestore_price_repository import (
 )
 from app.repositories.local_price_repository import LocalPriceRepository
 from app.services.scraper_service import (
+    PihpsScraperService,
     ScraperError,
-    SiskaperbapoScraperService,
     now_wib,
-    today_wib_str,
 )
 
 logger = logging.getLogger(__name__)
 
 
 class PriceService:
-    """Mengelola siklus hidup data harga: baca cache, refresh otomatis, & fallback aman."""
+    """Mengelola siklus hidup data harga PIHPS: baca cache, refresh otomatis, & fallback aman."""
 
     def __init__(
         self,
-        scraper_service: SiskaperbapoScraperService | None = None,
+        scraper_service: PihpsScraperService | None = None,
         local_repository: LocalPriceRepository | None = None,
         firestore_repository: FirestorePriceRepository | None = None,
         cache_path: Path | None = None,
         ttl_hours: float = CACHE_TTL_HOURS,
         use_firestore: bool | None = None,
     ) -> None:
-        self.scraper = scraper_service or SiskaperbapoScraperService()
+        self.scraper = scraper_service or PihpsScraperService()
         self.local_repo = local_repository or LocalPriceRepository(cache_path=cache_path)
         self.ttl_hours = ttl_hours
         self._memory_cache: dict[str, Any] | None = None
@@ -83,9 +83,7 @@ class PriceService:
         return None
 
     def is_cache_stale(self, cached: dict[str, Any]) -> bool:
-        """Cache dianggap usang jika tanggal_data bukan hari ini (WIB) atau melebihi TTL."""
-        if cached.get("tanggal_data") != today_wib_str():
-            return True
+        """Cache dianggap usang jika waktu_pembaruan melebihi TTL (default 24 jam)."""
         updated_str = cached.get("waktu_pembaruan")
         if not updated_str:
             return True
@@ -101,12 +99,18 @@ class PriceService:
     def refresh(
         self,
         tanggal: str | None = None,
-        kabkota: str = DEFAULT_KABKOTA_CODE,
-        pasar: str = DEFAULT_PASAR_CODE,
+        province_id: int = DEFAULT_PROVINCE_ID,
+        regency_id: int = DEFAULT_REGENCY_ID,
+        price_type_id: int = DEFAULT_PRICE_TYPE_ID,
     ) -> dict[str, Any]:
-        """Ambil data terbaru dari SISKAPERBAPO, validasi, lalu simpan ke Firestore & cache lokal."""
+        """Ambil data terbaru dari PIHPS, validasi, lalu simpan ke Firestore & cache lokal."""
         try:
-            parsed = self.scraper.scrape(tanggal=tanggal, kabkota=kabkota, pasar=pasar)
+            parsed = self.scraper.scrape(
+                tanggal=tanggal,
+                province_id=province_id,
+                regency_id=regency_id,
+                price_type_id=price_type_id,
+            )
         except Exception as exc:
             if self.firestore_repo is not None:
                 self.firestore_repo.record_scrape_failure(
@@ -117,14 +121,14 @@ class PriceService:
         if self.firestore_repo is not None:
             try:
                 self.firestore_repo.save(parsed)
-                logger.info("Data harga berhasil disinkronkan ke Firebase Firestore.")
+                logger.info("Data harga PIHPS berhasil disinkronkan ke Firebase Firestore.")
             except FirestoreRepositoryError as exc:
                 logger.error("Gagal menyimpan harga ke Firestore (tetap menyimpan cache lokal): %s", exc)
 
         self.local_repo.save(parsed)
         self._memory_cache = parsed
         logger.info(
-            "Berhasil memperbarui cache harga (%s, %s): %d komoditas valid.",
+            "Berhasil memperbarui cache harga PIHPS (%s, tanggal data %s): %d/10 komoditas valid.",
             parsed["wilayah"],
             parsed["tanggal_data"],
             parsed["jumlah_komoditas_valid"],
