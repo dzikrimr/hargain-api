@@ -1,4 +1,4 @@
-"""Endpoint manajemen data harga SISKAPERBAPO (/prices & /prices/refresh)."""
+"""Endpoint manajemen data harga PIHPS Bank Indonesia (/prices & /prices/refresh)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def get_prices(
     auto_refresh: bool = Query(default=True, description="Otomatis scrape jika cache kosong/usang."),
     all_commodities: bool = Query(
         default=False,
-        description="Sertakan seluruh baris komoditas mentah dari SISKAPERBAPO.",
+        description="Sertakan seluruh baris komoditas mentah dari PIHPS Bank Indonesia.",
     ),
     prices: PriceService = Depends(get_price_service),
 ) -> PriceListResponse:

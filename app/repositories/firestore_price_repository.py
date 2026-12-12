@@ -53,7 +53,7 @@ class FirestoreRepositoryError(RuntimeError):
 
 
 class FirestorePriceRepository:
-    """Adapter Firebase Firestore untuk snapshot harga harian SISKAPERBAPO."""
+    """Adapter Firebase Firestore untuk snapshot harga harian PIHPS Bank Indonesia."""
 
     def __init__(
         self,

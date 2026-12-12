@@ -83,7 +83,7 @@ async def predict_image(
     conf: float = Query(default=DEFAULT_CONF_THRESHOLD, ge=0.0, le=1.0),
     include_prices: bool = Query(
         default=True,
-        description="Cocokkan hasil deteksi dengan harga acuan SISKAPERBAPO Kabupaten Malang.",
+        description="Cocokkan hasil deteksi dengan harga acuan PIHPS Bank Indonesia (Kota Malang).",
     ),
     vision: VisionService = Depends(get_vision_service),
     prices: PriceService = Depends(get_price_service),

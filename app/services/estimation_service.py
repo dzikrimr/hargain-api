@@ -136,7 +136,7 @@ def attach_prices_to_detected_commodities(
     price_service: PriceService,
     price_data: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Lengkapi daftar komoditas unik hasil deteksi dengan harga acuan SISKAPERBAPO."""
+    """Lengkapi daftar komoditas unik hasil deteksi dengan harga acuan PIHPS Bank Indonesia."""
     return [
         {
             **item,
