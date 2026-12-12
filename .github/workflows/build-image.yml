@@ -60,13 +60,17 @@ jobs:
           echo "ref=ghcr.io/${REPO_LOWER}:sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Azure Login (auto-deploy aktif bila secret AZURE_CREDENTIALS tersedia)
-        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        if: env.HAS_AZURE_CREDS == 'true'
+        env:
+          HAS_AZURE_CREDS: ${{ secrets.AZURE_CREDENTIALS != '' }}
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
       - name: Deploy new revision to Azure Container Apps
-        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        if: env.HAS_AZURE_CREDS == 'true'
+        env:
+          HAS_AZURE_CREDS: ${{ secrets.AZURE_CREDENTIALS != '' }}
         uses: azure/container-apps-deploy-action@v2
         with:
           containerAppName: hargain-api
