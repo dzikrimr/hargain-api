@@ -13,7 +13,7 @@ class CommodityPriceInfo(BaseModel):
     id_komoditas: str
     nama_kelas_model: str
     label_tampilan: str
-    nama_komoditas_sumber: str | None = None
+    nama_komoditas_pihps: str | None = None
     harga_per_kg: int | None = None
     harga_kemarin: int | None = None
     perubahan_rp: int | None = None

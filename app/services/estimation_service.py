@@ -57,7 +57,7 @@ def calculate_shopping_estimate(
                 EstimateItemResult(
                     nama_kelas=nama_kelas,
                     label_tampilan=label_tampilan,
-                    nama_komoditas_sumber=price_info.get("nama_komoditas_sumber"),
+                    nama_komoditas_pihps=price_info.get("nama_komoditas_pihps"),
                     harga_per_kg=price_info.get("harga_per_kg"),
                     satuan=price_info.get("satuan", "kg"),
                     kuantitas_kg=qty if isinstance(qty, (int, float)) and math.isfinite(qty) else None,
@@ -75,7 +75,7 @@ def calculate_shopping_estimate(
                 EstimateItemResult(
                     nama_kelas=nama_kelas,
                     label_tampilan=label_tampilan,
-                    nama_komoditas_sumber=price_info.get("nama_komoditas_sumber"),
+                    nama_komoditas_pihps=price_info.get("nama_komoditas_pihps"),
                     harga_per_kg=None,
                     satuan=price_info.get("satuan", "kg"),
                     kuantitas_kg=round(float(qty), 4),
@@ -95,7 +95,7 @@ def calculate_shopping_estimate(
             EstimateItemResult(
                 nama_kelas=nama_kelas,
                 label_tampilan=label_tampilan,
-                nama_komoditas_sumber=price_info.get("nama_komoditas_sumber"),
+                nama_komoditas_pihps=price_info.get("nama_komoditas_pihps"),
                 harga_per_kg=int(harga_per_kg),
                 satuan=price_info.get("satuan", "kg"),
                 kuantitas_kg=round(float(qty), 4),

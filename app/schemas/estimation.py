@@ -28,7 +28,7 @@ class EstimateItemResult(BaseModel):
 
     nama_kelas: str
     label_tampilan: str
-    nama_komoditas_sumber: str | None = None
+    nama_komoditas_pihps: str | None = None
     harga_per_kg: int | None = None
     satuan: str = "kg"
     kuantitas_kg: float | None = None

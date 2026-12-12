@@ -174,7 +174,7 @@ class PriceService:
             "id_komoditas": f"unknown:{nama_kelas}",
             "nama_kelas_model": nama_kelas,
             "label_tampilan": label,
-            "nama_komoditas_sumber": None,
+            "nama_komoditas_pihps": None,
             "harga_per_kg": None,
             "harga_kemarin": None,
             "perubahan_rp": None,

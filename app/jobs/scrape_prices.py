@@ -52,7 +52,7 @@ def main() -> int:
     )
     for kelas, info in data["komoditas"].items():
         harga_str = f"Rp {info['harga_per_kg']:,}/kg" if info["harga_tersedia"] else "Tidak tersedia"
-        print(f"  - {kelas:<22} -> {str(info['nama_komoditas_sumber'] or '-'):<28} : {harga_str}")
+        print(f"  - {kelas:<22} -> {str(info['nama_komoditas_pihps'] or '-'):<28} : {harga_str}")
     return 0
 
 
