@@ -1,6 +1,6 @@
 # HargAIn API — Deteksi Bahan Pangan YOLOv11n & Estimasi Harga
 
-Layanan object detection, scraping harga harian **SISKAPERBAPO Jawa Timur (Kabupaten Malang - Semua Pasar)**, dan estimasi belanja untuk **10 komoditas bahan pangan** menggunakan **YOLOv11 Nano (`yolo11n`)**, di-deploy ke **Microsoft Azure Container Apps** (via **GitHub Container Registry**) dengan penyimpanan cache harga di **Firebase Firestore** dan penjadwalan harian melalui **GitHub Actions**, untuk diintegrasikan dengan aplikasi mobile **Flutter**.
+Layanan object detection, pengambilan harga harian **PIHPS Bank Indonesia (Kota Malang - Pasar Tradisional)**, dan estimasi belanja untuk **10 komoditas bahan pangan** menggunakan **YOLOv11 Nano (`yolo11n`)**, di-deploy ke **Microsoft Azure Container Apps** (via **GitHub Container Registry**) dengan penyimpanan cache harga di **Firebase Firestore** dan penjadwalan harian melalui **GitHub Actions**, untuk diintegrasikan dengan aplikasi mobile **Flutter**.
 
 Training dijalankan lokal di Windows dengan GPU NVIDIA GeForce RTX 2050 (VRAM 4 GB).
 
@@ -34,7 +34,7 @@ hargain-api/
 ├── .venv/                           # virtual environment (torch cu126 + ultralytics + fastapi)
 ├── app/                             # aplikasi layanan produksi (Layered Architecture)
 │   ├── main.py                      # entrypoint FastAPI (app factory, lifespan, CORS)
-│   ├── core/                        # konfigurasi, logging, & pemetaan 10 kelas -> SISKAPERBAPO
+│   ├── core/                        # konfigurasi, logging, & pemetaan 10 kelas -> PIHPS Bank Indonesia
 │   ├── api/                         # HTTP layer (dependencies & routes: health, prices, detection)
 │   ├── schemas/                     # kontrak Pydantic request/response
 │   ├── services/                    # business logic (vision, scraper, price, estimation)
@@ -68,7 +68,7 @@ hargain-api/
 # Jalankan REST API (Swagger UI di http://localhost:8000/docs)
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-# Jalankan job scraping harian SISKAPERBAPO (Kabupaten Malang - Semua Pasar)
+# Jalankan job pengambilan harga harian PIHPS Bank Indonesia (Kota Malang - Pasar Tradisional)
 .venv\Scripts\python -m app.jobs.scrape_prices
 
 # Jalankan pengujian otomatis
