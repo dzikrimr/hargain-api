@@ -1,4 +1,4 @@
-name: Build and Push Docker Image (GHCR)
+name: Build, Push, and Auto-Deploy (GHCR -> Azure)
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
   packages: write
 
 jobs:
-  build-and-push:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -51,3 +51,24 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Resolve immutable SHA image reference
+        id: image
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          echo "ref=ghcr.io/${REPO_LOWER}:sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Azure Login (auto-deploy aktif bila secret AZURE_CREDENTIALS tersedia)
+        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy new revision to Azure Container Apps
+        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        uses: azure/container-apps-deploy-action@v2
+        with:
+          containerAppName: hargain-api
+          resourceGroup: rg-hargain
+          imageToDeploy: ${{ steps.image.outputs.ref }}
