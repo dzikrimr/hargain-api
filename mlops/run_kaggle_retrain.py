@@ -49,7 +49,7 @@ def main() -> int:
     parser.add_argument("--epochs", type=int, default=40)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--base-weights-url", default="")
-    parser.add_argument("--kernel-slug", default="hargain-yolo11-retrain")
+    parser.add_argument("--kernel-slug", default="hargain-yolov11-auto-retrain")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--poll-seconds", type=int, default=30)
     parser.add_argument("--timeout-minutes", type=int, default=120)
@@ -109,6 +109,13 @@ def main() -> int:
         print(f"Mengirim private GPU kernel ke Kaggle: {kernel_ref} ...", flush=True)
         push_out = _run_kaggle(["kernels", "push", "-p", str(tmp_dir)])
         print(push_out, flush=True)
+        # Jika Kaggle mengembalikan URL slug kanonis, gunakan slug aktual tersebut
+        for token in push_out.split():
+            if "kaggle.com/code/" in token:
+                resolved = token.split("kaggle.com/code/", 1)[1].strip().strip("/")
+                if "/" in resolved:
+                    kernel_ref = resolved
+                    break
 
     # Tunggu sebentar agar Kaggle mulai antrean versi kernel terbaru
     time.sleep(15)
