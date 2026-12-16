@@ -131,8 +131,25 @@ def main() -> None:
     work_dir = Path("/kaggle/working")
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Install dependensi minimal
-    run_cmd([sys.executable, "-m", "pip", "install", "-q", "ultralytics==8.3.205", "roboflow", "pyyaml"])
+    # 1. Install dependensi minimal (termasuk onnxscript & onnx2tf agar export .tflite lancar)
+    run_cmd(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-q",
+            "ultralytics==8.3.205",
+            "roboflow",
+            "pyyaml",
+            "onnx",
+            "onnxscript",
+            "onnxslim",
+            "onnx2tf",
+            "sng4onnx",
+            "onnx_graphsurgeon",
+        ]
+    )
 
     # Ambil API key: prioritas Kaggle User Secrets, fallback config private kernel
     api_key = ""
@@ -210,9 +227,23 @@ def main() -> None:
     # 6. Export .tflite (FP32) best-effort untuk Mode LIVE OTA Flutter
     tflite_exported = False
     try:
-        exported_path = Path(best_model.export(format="tflite", imgsz=imgsz, half=False))
-        if exported_path.exists():
-            shutil.copy2(exported_path, work_dir / "best_float32.tflite")
+        exported_raw = best_model.export(format="tflite", imgsz=imgsz, half=False)
+        exported_path = Path(str(exported_raw))
+        tflite_candidate: Path | None = None
+        if exported_path.is_file() and exported_path.suffix == ".tflite":
+            tflite_candidate = exported_path
+        elif exported_path.is_dir():
+            matches = sorted(exported_path.glob("*float32*.tflite")) or sorted(exported_path.glob("*.tflite"))
+            if matches:
+                tflite_candidate = matches[0]
+        if tflite_candidate is None:
+            fallback_matches = sorted(work_dir.rglob("*float32*.tflite")) or sorted(
+                Path("/kaggle/temp/runs").rglob("*float32*.tflite")
+            )
+            if fallback_matches:
+                tflite_candidate = fallback_matches[0]
+        if tflite_candidate and tflite_candidate.exists():
+            shutil.copy2(tflite_candidate, work_dir / "best_float32.tflite")
             tflite_exported = True
     except Exception as exc:
         print(f"Peringatan: export .tflite gagal ({exc}), best.pt tetap tersimpan.", flush=True)
