@@ -42,7 +42,7 @@ jobs:
       - name: Install MLOps orchestrator dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests kaggle
+          pip install requests kaggle six
 
       - name: Check Roboflow dataset version
         id: check
