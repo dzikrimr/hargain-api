@@ -24,7 +24,5 @@
     "gula_pasir"
   ],
   "weights_url": "https://github.com/dzikrimr/hargain-api/releases/download/model-rf-v1/best.pt",
-  "tflite_url": null,
-  "tflite_sha256": null,
   "notes": "Auto-retrained via Kaggle GPU T4x2 from Roboflow dataset v1."
 }

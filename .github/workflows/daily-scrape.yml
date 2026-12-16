@@ -1,8 +1,7 @@
-name: Daily PIHPS Price Scrape
+name: Daily PIHPS Price Sync
 
 on:
   schedule:
-    # Setiap hari pukul 08:00 WIB (01:00 UTC)
     - cron: "0 1 * * *"
   workflow_dispatch:
 
@@ -13,24 +12,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install lightweight scraper dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install requests firebase-admin
 
-      - name: Run PIHPS scraper (Kota Malang - Pasar Tradisional) -> Firestore
+      - name: Sync PIHPS prices to Firestore
         env:
           PRICE_STORAGE_BACKEND: firestore
           FIREBASE_CREDENTIALS_JSON: ${{ secrets.FIREBASE_CREDENTIALS_JSON }}
           PRICE_CACHE_PATH: /tmp/price_cache.json
         run: python -m app.jobs.scrape_prices
 
-      - name: Health-check ping API (opsional)
+      - name: Ping API health
         if: ${{ vars.API_HEALTH_URL != '' }}
         env:
           HEALTH_URL: ${{ vars.API_HEALTH_URL }}

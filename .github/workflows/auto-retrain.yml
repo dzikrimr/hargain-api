@@ -1,25 +1,24 @@
-name: Auto-Retrain YOLOv11n (Roboflow -> Kaggle GPU -> Quality Gate -> Azure)
+name: Auto-Retrain YOLOv11n
 
 on:
   schedule:
-    # Setiap hari Minggu pukul 08:00 WIB (01:00 UTC)
     - cron: "0 1 * * 0"
   workflow_dispatch:
     inputs:
       force_retrain:
-        description: "Paksa retrain meski versi Roboflow sama"
+        description: "Force retrain even if Roboflow version is unchanged"
         type: boolean
         default: false
       epochs:
-        description: "Jumlah epoch fine-tuning di Kaggle GPU"
+        description: "Training epochs on Kaggle GPU"
         type: number
         default: 40
       roboflow_version:
-        description: "Override nomor versi Roboflow (0 = otomatis versi terbaru)"
+        description: "Override Roboflow version number; 0 uses latest"
         type: number
         default: 0
       allow_regression:
-        description: "Izinkan penurunan kecil mAP@50 (default false, tetap wajib >= 0.80)"
+        description: "Allow minor mAP@50 regression while still requiring >= 0.80"
         type: boolean
         default: false
 
@@ -34,12 +33,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install MLOps orchestrator dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install requests kaggle six
@@ -60,12 +59,11 @@ jobs:
           fi
           python mlops/check_roboflow_version.py $EXTRA_ARGS
 
-      - name: Skip if no new Roboflow version
+      - name: Skip if up to date
         if: steps.check.outputs.should_retrain != 'true'
-        run: |
-          echo "Tidak perlu retrain: ${{ steps.check.outputs.reason }}"
+        run: echo "${{ steps.check.outputs.reason }}"
 
-      - name: Run YOLOv11n training on Kaggle GPU T4x2
+      - name: Train model on Kaggle GPU
         if: steps.check.outputs.should_retrain == 'true'
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
@@ -82,13 +80,12 @@ jobs:
             --base-weights-url "$BASE_URL" \
             --output-dir tmp_kaggle_output
 
-      - name: Run Quality Gate (mAP@50 >= 0.80, anti-regression, 10 exact classes)
+      - name: Run Quality Gate
         id: gate
         if: steps.check.outputs.should_retrain == 'true'
         run: |
           TAG="model-rf-v${{ steps.check.outputs.target_version }}"
           WEIGHTS_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/best.pt"
-          TFLITE_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/best_float32.tflite"
           EXTRA_GATE=""
           if [ "${{ inputs.allow_regression }}" = "true" ]; then
             EXTRA_GATE="--allow-regression"
@@ -97,39 +94,34 @@ jobs:
             --output-dir tmp_kaggle_output \
             --roboflow-version "${{ steps.check.outputs.target_version }}" \
             --weights-url "$WEIGHTS_URL" \
-            --tflite-url "$TFLITE_URL" \
             $EXTRA_GATE
 
-      - name: Publish model artifacts to GitHub Release (best.pt + best_float32.tflite)
+      - name: Publish GitHub Release
         if: steps.gate.outputs.passed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="model-rf-v${{ steps.check.outputs.target_version }}"
-          TITLE="HargAIn Model ${{ steps.gate.outputs.model_version }} (mAP@50 ${{ steps.gate.outputs.map50 }})"
+          TITLE="HargAIn Model ${{ steps.gate.outputs.model_version }} — mAP@50 ${{ steps.gate.outputs.map50 }}"
           FILES="tmp_kaggle_output/best.pt tmp_kaggle_output/metrics.json"
-          if [ -f "tmp_kaggle_output/best_float32.tflite" ]; then
-            FILES="$FILES tmp_kaggle_output/best_float32.tflite"
-          fi
           gh release create "$TAG" $FILES \
             --title "$TITLE" \
             --notes "Auto-retrained via Kaggle GPU T4x2 from Roboflow v${{ steps.check.outputs.target_version }}. mAP@50=${{ steps.gate.outputs.map50 }}, F1=${{ steps.gate.outputs.f1 }}." \
             || gh release upload "$TAG" $FILES --clobber
 
-      - name: Commit updated production weights & metadata
+      - name: Commit updated model
         if: steps.gate.outputs.passed == 'true'
         run: |
           git config user.name "hargain-mlops-bot"
           git config user.email "mlops-bot@users.noreply.github.com"
           git add models/best.pt models/model_metadata.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(mlops): auto-deploy YOLOv11n ${{ steps.gate.outputs.model_version }} (mAP@50=${{ steps.gate.outputs.map50 }})"
+            git commit -m "chore(mlops): promote YOLOv11n ${{ steps.gate.outputs.model_version }} with mAP@50 ${{ steps.gate.outputs.map50 }}"
             git push origin main
           fi
 
-      - name: Trigger Docker Build & Auto-Deploy to Azure Container Apps
+      - name: Trigger Azure deployment
         if: steps.gate.outputs.passed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh workflow run build-image.yml --ref main
+        run: gh workflow run build-image.yml --ref main

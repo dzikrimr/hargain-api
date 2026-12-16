@@ -91,7 +91,7 @@ async def submit_feedback(
 @router.get(
     "/model/latest",
     response_model=ModelLatestResponse,
-    summary="Informasi versi model aktif & URL .tflite OTA untuk Mode LIVE",
+    summary="Informasi versi model YOLOv11n aktif yang berjalan di server",
 )
 def get_latest_model(
     metadata_service: ModelMetadataService = Depends(get_model_metadata_service),
@@ -107,6 +107,4 @@ def get_latest_model(
         metrics=dict(meta.get("metrics") or {}),
         classes=list(meta.get("classes") or []),
         weights_url=meta.get("weights_url"),
-        tflite_url=meta.get("tflite_url"),
-        tflite_sha256=meta.get("tflite_sha256"),
     )

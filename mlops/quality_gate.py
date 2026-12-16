@@ -69,7 +69,6 @@ def promote_model_artifacts(
     roboflow_version: int,
     new_metrics: dict[str, Any],
     weights_url: str | None = None,
-    tflite_url: str | None = None,
 ) -> dict[str, Any]:
     """Salin best.pt ke models/best.pt & perbarui models/model_metadata.json."""
     src_pt = output_dir / "best.pt"
@@ -79,9 +78,6 @@ def promote_model_artifacts(
     models_dir.mkdir(parents=True, exist_ok=True)
     dst_pt = models_dir / "best.pt"
     shutil.copy2(src_pt, dst_pt)
-
-    src_tflite = output_dir / "best_float32.tflite"
-    tflite_sha256 = compute_sha256(src_tflite) if src_tflite.exists() else None
 
     model_version = f"rf-v{roboflow_version}"
     metadata: dict[str, Any] = {
@@ -99,8 +95,6 @@ def promote_model_artifacts(
         },
         "classes": EXPECTED_CLASSES,
         "weights_url": weights_url,
-        "tflite_url": tflite_url if src_tflite.exists() else None,
-        "tflite_sha256": tflite_sha256,
         "notes": f"Auto-retrained via Kaggle GPU T4x2 from Roboflow dataset v{roboflow_version}.",
     }
 
@@ -127,7 +121,6 @@ def main() -> int:
     parser.add_argument("--max-regression", type=float, default=DEFAULT_MAX_REGRESSION)
     parser.add_argument("--allow-regression", action="store_true")
     parser.add_argument("--weights-url", type=str, default=None)
-    parser.add_argument("--tflite-url", type=str, default=None)
     args = parser.parse_args()
 
     metrics_path = args.output_dir / "metrics.json"
@@ -163,7 +156,6 @@ def main() -> int:
         roboflow_version=args.roboflow_version,
         new_metrics=new_metrics,
         weights_url=args.weights_url,
-        tflite_url=args.tflite_url,
     )
     print("QUALITY GATE LULUS — model baru dipromosikan:")
     print(json.dumps(promoted, indent=2, ensure_ascii=False))
@@ -173,7 +165,6 @@ def main() -> int:
             "model_version": promoted["model_version"],
             "map50": promoted["metrics"]["map50"],
             "f1": promoted["metrics"]["f1"],
-            "has_tflite": "true" if (args.output_dir / "best_float32.tflite").exists() else "false",
         }
     )
     return 0

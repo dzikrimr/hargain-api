@@ -251,7 +251,7 @@ def test_get_model_latest_and_health_expose_model_info(tmp_path: Path) -> None:
                 "roboflow_version": 3,
                 "metrics": {"map50": 0.8512, "f1": 0.82},
                 "classes": [c.nama_kelas for c in COMMODITY_MAPPINGS],
-                "tflite_url": "https://example.com/best_float32.tflite",
+                "weights_url": "https://example.com/best.pt",
             }
         ),
         encoding="utf-8",
@@ -273,7 +273,7 @@ def test_get_model_latest_and_health_expose_model_info(tmp_path: Path) -> None:
     assert r_model.status_code == 200
     assert r_model.json()["model_version"] == "rf-v3"
     assert r_model.json()["roboflow_version"] == 3
-    assert r_model.json()["tflite_url"] == "https://example.com/best_float32.tflite"
+    assert r_model.json()["weights_url"] == "https://example.com/best.pt"
 
     r_health = client.get("/health")
     assert r_health.status_code == 200
@@ -321,7 +321,6 @@ def test_mlops_check_version_and_quality_gate_and_status(tmp_path: Path) -> None
     out_dir = tmp_path / "kaggle_out"
     out_dir.mkdir()
     (out_dir / "best.pt").write_bytes(b"0" * 1_200_000)
-    (out_dir / "best_float32.tflite").write_bytes(b"1" * 1024)
     models_dir = tmp_path / "models"
     promoted = promote_model_artifacts(
         output_dir=out_dir,
@@ -329,12 +328,10 @@ def test_mlops_check_version_and_quality_gate_and_status(tmp_path: Path) -> None
         roboflow_version=4,
         new_metrics={"map50": 0.855, "f1": 0.83, "precision": 0.84, "recall": 0.82},
         weights_url="https://example.com/best.pt",
-        tflite_url="https://example.com/best_float32.tflite",
     )
     assert promoted["model_version"] == "rf-v4"
     assert (models_dir / "best.pt").exists()
     assert (models_dir / "model_metadata.json").exists()
-    assert promoted["tflite_sha256"] is not None
 
     assert parse_kaggle_status('user/slug has status "complete"') == "complete"
     assert parse_kaggle_status('user/slug has status "running"') == "running"

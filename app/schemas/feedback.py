@@ -46,5 +46,3 @@ class ModelLatestResponse(BaseModel):
     metrics: dict[str, Any] = Field(default_factory=dict)
     classes: list[str] = Field(default_factory=list)
     weights_url: str | None = None
-    tflite_url: str | None = None
-    tflite_sha256: str | None = None

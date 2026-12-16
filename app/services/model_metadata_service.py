@@ -26,8 +26,6 @@ class ModelMetadataService:
             "metrics": {},
             "classes": [c.nama_kelas for c in COMMODITY_MAPPINGS],
             "weights_url": None,
-            "tflite_url": None,
-            "tflite_sha256": None,
         }
         if not self.metadata_path.exists():
             return default_payload
