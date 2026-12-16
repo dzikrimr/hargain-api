@@ -197,7 +197,8 @@ def test_post_feedback_uploads_and_prelabels_to_roboflow(tmp_path: Path) -> None
     assert len(fake_rf.calls) == 2
     assert "/upload" in fake_rf.calls[0]["url"]
     assert "/annotate/rf_img_123" in fake_rf.calls[1]["url"]
-    assert fake_rf.calls[1]["params"]["is_prediction"] == "true"
+    assert fake_rf.calls[1]["params"]["isPrediction"] == "true"
+    assert fake_rf.calls[1]["params"]["addToDataset"] == "false"
 
 
 def test_post_feedback_unconfigured_returns_503_and_rate_limit_429(tmp_path: Path) -> None:

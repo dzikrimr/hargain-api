@@ -266,7 +266,8 @@ class FeedbackService:
             annotate_params = {
                 "api_key": api_key,
                 "name": f"{stem}.xml",
-                "is_prediction": "true",
+                "isPrediction": "true",
+                "addToDataset": "false",
             }
             try:
                 ann_resp = self._session.post(
