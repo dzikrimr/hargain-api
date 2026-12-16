@@ -30,9 +30,12 @@ yolo*.pt
 .DS_Store
 Thumbs.db
 
-# Runtime cache & secrets (jangan commit kredensial Firebase)
+# Runtime cache & secrets (jangan commit kredensial Firebase / Kaggle / Roboflow)
 .env
+.env.*
 *firebase*adminsdk*.json
 service-account*.json
+kaggle.json
+tmp_kaggle_output/
 runtime/
 .pytest_cache/

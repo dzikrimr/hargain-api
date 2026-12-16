@@ -9,9 +9,14 @@ from zoneinfo import ZoneInfo
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_CACHE_PATH = PROJECT_ROOT / "runtime" / "price_cache.json"
-DEFAULT_MODEL_WEIGHTS = (
+CANONICAL_MODEL_WEIGHTS = PROJECT_ROOT / "models" / "best.pt"
+LEGACY_MODEL_WEIGHTS = (
     PROJECT_ROOT / "runs" / "train" / "yolo11n_v18_20261210" / "weights" / "best.pt"
 )
+DEFAULT_MODEL_WEIGHTS = (
+    CANONICAL_MODEL_WEIGHTS if CANONICAL_MODEL_WEIGHTS.exists() else LEGACY_MODEL_WEIGHTS
+)
+DEFAULT_MODEL_METADATA_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
 
 try:
     WIB_TZ = ZoneInfo("Asia/Jakarta")
@@ -41,6 +46,12 @@ MAX_IMAGE_SIZE_BYTES = int(os.getenv("MAX_IMAGE_SIZE_BYTES", str(10 * 1024 * 102
 FIRESTORE_PRICES_COLLECTION = os.getenv("FIRESTORE_PRICES_COLLECTION", "harga_komoditas")
 FIRESTORE_META_COLLECTION = os.getenv("FIRESTORE_META_COLLECTION", "metadata_sistem")
 FIRESTORE_META_DOC_ID = os.getenv("FIRESTORE_META_DOC_ID", "harga_terbaru")
+
+# Konfigurasi Active Learning Feedback -> Roboflow Unassigned
+ROBOFLOW_API_BASE_URL = os.getenv("ROBOFLOW_API_BASE_URL", "https://api.roboflow.com").rstrip("/")
+FEEDBACK_RATE_LIMIT_PER_MIN = int(os.getenv("FEEDBACK_RATE_LIMIT_PER_MIN", "10"))
+FEEDBACK_MAX_EDGE_PX = int(os.getenv("FEEDBACK_MAX_EDGE_PX", "1280"))
+FEEDBACK_TIMEOUT_SECONDS = float(os.getenv("FEEDBACK_TIMEOUT_SECONDS", "25"))
 
 
 @dataclass(frozen=True)
@@ -130,7 +141,29 @@ MAPPING_BY_CLASS: dict[str, CommodityMapping] = {
 
 def get_model_weights_path() -> Path:
     env_path = os.getenv("MODEL_WEIGHTS")
-    return Path(env_path) if env_path else DEFAULT_MODEL_WEIGHTS
+    if env_path:
+        return Path(env_path)
+    return CANONICAL_MODEL_WEIGHTS if CANONICAL_MODEL_WEIGHTS.exists() else LEGACY_MODEL_WEIGHTS
+
+
+def get_model_metadata_path() -> Path:
+    env_path = os.getenv("MODEL_METADATA_PATH")
+    return Path(env_path) if env_path else DEFAULT_MODEL_METADATA_PATH
+
+
+def get_roboflow_api_key() -> str | None:
+    value = os.getenv("ROBOFLOW_API_KEY", "").strip()
+    return value or None
+
+
+def get_roboflow_project_id() -> str | None:
+    value = os.getenv("ROBOFLOW_PROJECT_ID", "").strip()
+    return value or None
+
+
+def get_roboflow_workspace() -> str | None:
+    value = os.getenv("ROBOFLOW_WORKSPACE", "").strip()
+    return value or None
 
 
 def get_cache_path() -> Path:

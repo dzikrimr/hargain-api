@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=7860 \
     MODEL_DEVICE=cpu \
     MODEL_WEIGHTS=/app/models/best.pt \
+    MODEL_METADATA_PATH=/app/models/model_metadata.json \
     PRICE_STORAGE_BACKEND=auto \
     PRICE_CACHE_PATH=/tmp/price_cache.json \
     YOLO_CONFIG_DIR=/tmp/Ultralytics \
@@ -31,7 +32,7 @@ COPY requirements-app.txt /app/requirements-app.txt
 RUN pip install -r /app/requirements-app.txt
 
 COPY app /app/app
-COPY runs/train/yolo11n_v18_20261210/weights/best.pt /app/models/best.pt
+COPY models /app/models
 
 # Pastikan direktori kerja dapat dibaca user non-root (UID 1000 di Hugging Face Spaces)
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app

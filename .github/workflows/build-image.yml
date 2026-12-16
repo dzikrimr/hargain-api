@@ -5,10 +5,10 @@ on:
     branches: ["main"]
     paths:
       - "app/**"
+      - "models/**"
       - "Dockerfile"
       - ".dockerignore"
       - "requirements-app.txt"
-      - "runs/train/yolo11n_v18_20261210/weights/best.pt"
       - ".github/workflows/build-image.yml"
   workflow_dispatch:
 

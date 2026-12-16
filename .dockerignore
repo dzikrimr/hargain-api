@@ -9,20 +9,14 @@ __pycache__/
 *firebase*adminsdk*.json
 service-account*.json
 
-# Dataset, laporan, bobot base, runtime cache, dan skrip training
+# Dataset, laporan, bobot base, runtime cache, skrip training, dan MLOps pipeline
 data/
+mlops/
 reports/
 runtime/
 scripts/
 tests/
 yolo11n.pt
 
-# Kecualikan seluruh runs/ kecuali bobot model produksi aktif v18
-runs/*
-!runs/train/
-runs/train/*
-!runs/train/yolo11n_v18_20261210/
-runs/train/yolo11n_v18_20261210/*
-!runs/train/yolo11n_v18_20261210/weights/
-runs/train/yolo11n_v18_20261210/weights/*
-!runs/train/yolo11n_v18_20261210/weights/best.pt
+# Kecualikan seluruh runs/ (model produksi aktif berada di models/best.pt & models/model_metadata.json)
+runs/
