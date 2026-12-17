@@ -1,8 +1,8 @@
-name: Daily PIHPS Price Sync
+name: Manual PIHPS Price Sync
 
+# Jadwal harian otomatis dipindahkan ke Azure Logic Apps (hargain-price-sync, 08:00 & 13:00 WIB)
+# agar tidak terkena antrean cron GitHub Actions. Workflow ini tetap tersedia untuk trigger manual.
 on:
-  schedule:
-    - cron: "0 1 * * *"
   workflow_dispatch:
 
 jobs:
