@@ -38,7 +38,8 @@ DEFAULT_LOOKBACK_DAYS = 7      # Rentang hari untuk menangani akhir pekan / hari
 
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("SCRAPER_TIMEOUT_SECONDS", "20"))
 CACHE_TTL_HOURS = float(os.getenv("PRICE_CACHE_TTL_HOURS", "24"))
-DEFAULT_CONF_THRESHOLD = float(os.getenv("DEFAULT_CONF", "0.25"))
+DEFAULT_CONF_THRESHOLD = float(os.getenv("DEFAULT_CONF", "0.45"))
+MIN_CONF_THRESHOLD = float(os.getenv("MIN_CONF", "0.0"))
 DEFAULT_IMGSZ = int(os.getenv("DEFAULT_IMGSZ", "640"))
 MAX_IMAGE_SIZE_BYTES = int(os.getenv("MAX_IMAGE_SIZE_BYTES", str(10 * 1024 * 1024)))
 

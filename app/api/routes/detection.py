@@ -8,7 +8,7 @@ import logging
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
 from app.api.dependencies import get_price_service, get_vision_service
-from app.core.config import DEFAULT_CONF_THRESHOLD
+from app.core.config import DEFAULT_CONF_THRESHOLD, MIN_CONF_THRESHOLD
 from app.schemas.detection import (
     DetectedCommoditySummary,
     DetectionItem,
@@ -36,8 +36,9 @@ def _run_predict(
     vision: VisionService,
     prices: PriceService,
 ) -> PredictResponse:
+    effective_conf = max(conf, MIN_CONF_THRESHOLD)
     try:
-        raw_result = vision.predict(raw_bytes, conf=conf)
+        raw_result = vision.predict(raw_bytes, conf=effective_conf)
     except InvalidImageError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
