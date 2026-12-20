@@ -49,6 +49,18 @@ class FakePihpsScraperService(PihpsScraperService):
         self.payload = payload or SAMPLE_PIHPS_PAYLOAD
         self.fail_with = fail_with
 
+    def fetch_siskaperbapo(
+        self,
+        tanggal: str | None = None,
+        lookback_days: int = 7,
+    ) -> tuple[str, str]:
+        if self.fail_with is not None:
+            raise self.fail_with
+        html = getattr(self, "siskaperbapo_html", None)
+        if html is None:
+            raise ScraperError("Mock SISKAPERBAPO nonaktif, uji fallback PIHPS")
+        return html, tanggal or "2026-12-12"
+
     def fetch_grid(
         self,
         tanggal: str | None = None,
@@ -184,7 +196,7 @@ def test_parse_rupiah_int() -> None:
 def test_parse_pihps_maps_all_10_commodities_including_cabai_rawit_hijau() -> None:
     parsed = parse_pihps_grid_payload(SAMPLE_PIHPS_PAYLOAD, requested_date="2026-12-12")
     assert parsed["sumber"] == "PIHPS Bank Indonesia"
-    assert parsed["wilayah"] == "Kota Malang"
+    assert parsed["wilayah"] == "Kabupaten Malang"
     assert parsed["pasar"] == "Pasar Tradisional"
     assert parsed["tanggal_data"] == "2026-12-11"
     assert parsed["jumlah_komoditas_valid"] == 10
@@ -193,6 +205,31 @@ def test_parse_pihps_maps_all_10_commodities_including_cabai_rawit_hijau() -> No
     assert parsed["komoditas"]["bawang_merah"]["harga_per_kg"] == 37250
     assert parsed["komoditas"]["gula_pasir"]["harga_per_kg"] == 18900
     assert parsed["komoditas"]["telur_ayam_ras"]["perubahan_rp"] == 500
+
+
+def test_siskaperbapo_primary_with_pihps_backup() -> None:
+    scraper = FakePihpsScraperService()
+    scraper.siskaperbapo_html = """
+    <table>
+      <tr><td></td><td>- Gula Kristal Putih</td><td>kg</td><td>17.500</td><td>17.500</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Daging Sapi Paha Belakang</td><td>kg</td><td>137.000</td><td>137.000</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Daging Ayam Ras</td><td>kg</td><td>36.400</td><td>36.400</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Telur Ayam Ras</td><td>kg</td><td>27.100</td><td>27.100</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Cabe Merah Keriting</td><td>kg</td><td>61.400</td><td>61.400</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Cabe Merah Besar</td><td>kg</td><td>53.000</td><td>53.000</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Cabe Rawit Merah</td><td>kg</td><td>64.000</td><td>64.000</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Bawang Merah</td><td>kg</td><td>29.600</td><td>29.600</td><td>0</td><td>0,00%</td></tr>
+      <tr><td></td><td>- Bawang Putih Sinco/Honan</td><td>kg</td><td>26.800</td><td>26.800</td><td>0</td><td>0,00%</td></tr>
+    </table>
+    """
+    result = scraper.scrape(tanggal="2026-12-20")
+    assert result["wilayah"] == "Kabupaten Malang"
+    assert "SISKAPERBAPO Jawa Timur" in result["sumber"]
+    assert "PIHPS Bank Indonesia" in result["sumber"]
+    assert result["jumlah_komoditas_valid"] == 10
+    assert result["komoditas"]["bawang_merah"]["harga_per_kg"] == 29600
+    assert result["komoditas"]["gula_pasir"]["harga_per_kg"] == 17500
+    assert result["komoditas"]["cabai_rawit_hijau"]["harga_per_kg"] == 46000
 
 
 def test_parse_pihps_raises_when_structure_broken() -> None:

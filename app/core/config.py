@@ -25,14 +25,20 @@ except Exception:  # pragma: no cover - fallback bila tzdata Windows belum terpa
 
     WIB_TZ = timezone(timedelta(hours=7))  # type: ignore[assignment]
 
-# Sumber data harga resmi: PIHPS Bank Indonesia (Kota Malang - Pasar Tradisional)
+# Sumber data harga utama: SISKAPERBAPO Jawa Timur (Kabupaten Malang)
+# Sumber data harga cadangan (backup): PIHPS Bank Indonesia
+SISKAPERBAPO_SOURCE_NAME = "SISKAPERBAPO Jawa Timur"
+SISKAPERBAPO_PAGE_URL = "https://siskaperbapo.jatimprov.go.id/harga/tabel"
+SISKAPERBAPO_TABLE_URL = "https://siskaperbapo.jatimprov.go.id/harga/tabel.nodesign"
+DEFAULT_SISKAPERBAPO_KABKOTA = os.getenv("SISKAPERBAPO_KABKOTA", "malangkab")
+
 PIHPS_SOURCE_NAME = "PIHPS Bank Indonesia"
 PIHPS_PAGE_URL = "https://www.bi.go.id/hargapangan/TabelHarga/PasarTradisionalDaerah"
 PIHPS_GRID_URL = "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataDaerah"
 DEFAULT_PROVINCE_ID = 16       # Jawa Timur
-DEFAULT_REGENCY_ID = 43        # Kota Malang
+DEFAULT_REGENCY_ID = 43        # Malang (fallback PIHPS)
 DEFAULT_PRICE_TYPE_ID = 1      # Pasar Tradisional
-DEFAULT_WILAYAH_LABEL = "Kota Malang"
+DEFAULT_WILAYAH_LABEL = "Kabupaten Malang"
 DEFAULT_PASAR_LABEL = "Pasar Tradisional"
 DEFAULT_LOOKBACK_DAYS = 7      # Rentang hari untuk menangani akhir pekan / hari libur
 
@@ -62,34 +68,39 @@ class CommodityMapping:
     label_tampilan: str
     nama_pihps: str
     pihps_aliases: tuple[str, ...] = ()
+    siskaperbapo_aliases: tuple[str, ...] = ()
 
 
 # Urutan ID kelas mengikuti scripts/common.py (tidak boleh digeser).
-# Pemetaan eksplisit 10/10 komoditas sesuai Tabel 4.15 skripsi & verifikasi live PIHPS Kota Malang.
+# Pemetaan eksplisit 10/10 komoditas (utama: SISKAPERBAPO Kabupaten Malang, cadangan: PIHPS Bank Indonesia).
 COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
     CommodityMapping(
         class_id=0,
         nama_kelas="cabai_merah_besar",
         label_tampilan="Cabai Merah Besar",
         nama_pihps="Cabai Merah Besar",
+        siskaperbapo_aliases=("cabe merah besar", "cabai merah besar"),
     ),
     CommodityMapping(
         class_id=1,
         nama_kelas="cabai_merah_keriting",
         label_tampilan="Cabai Merah Keriting",
         nama_pihps="Cabai Merah Keriting",
+        siskaperbapo_aliases=("cabe merah keriting", "cabai merah keriting"),
     ),
     CommodityMapping(
         class_id=2,
         nama_kelas="cabai_rawit_hijau",
         label_tampilan="Cabai Rawit Hijau",
         nama_pihps="Cabai Rawit Hijau",
+        siskaperbapo_aliases=("cabe rawit hijau", "cabai rawit hijau"),
     ),
     CommodityMapping(
         class_id=3,
         nama_kelas="cabai_rawit_merah",
         label_tampilan="Cabai Rawit Merah",
         nama_pihps="Cabai Rawit Merah",
+        siskaperbapo_aliases=("cabe rawit merah", "cabai rawit merah"),
     ),
     CommodityMapping(
         class_id=4,
@@ -97,6 +108,7 @@ COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
         label_tampilan="Bawang Merah",
         nama_pihps="Bawang Merah",
         pihps_aliases=("bawang merah ukuran sedang",),
+        siskaperbapo_aliases=("bawang merah",),
     ),
     CommodityMapping(
         class_id=5,
@@ -104,6 +116,7 @@ COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
         label_tampilan="Bawang Putih",
         nama_pihps="Bawang Putih",
         pihps_aliases=("bawang putih ukuran sedang",),
+        siskaperbapo_aliases=("bawang putih sinco/honan", "bawang putih"),
     ),
     CommodityMapping(
         class_id=6,
@@ -111,6 +124,7 @@ COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
         label_tampilan="Daging Sapi",
         nama_pihps="Daging Sapi",
         pihps_aliases=("daging sapi kualitas 1",),
+        siskaperbapo_aliases=("daging sapi paha belakang", "daging sapi"),
     ),
     CommodityMapping(
         class_id=7,
@@ -118,6 +132,7 @@ COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
         label_tampilan="Daging Ayam Ras",
         nama_pihps="Daging Ayam Ras Segar",
         pihps_aliases=("daging ayam",),
+        siskaperbapo_aliases=("daging ayam ras",),
     ),
     CommodityMapping(
         class_id=8,
@@ -125,6 +140,7 @@ COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
         label_tampilan="Telur Ayam Ras",
         nama_pihps="Telur Ayam Ras Segar",
         pihps_aliases=("telur ayam",),
+        siskaperbapo_aliases=("telur ayam ras",),
     ),
     CommodityMapping(
         class_id=9,
@@ -132,6 +148,7 @@ COMMODITY_MAPPINGS: tuple[CommodityMapping, ...] = (
         label_tampilan="Gula Pasir",
         nama_pihps="Gula Pasir Lokal",
         pihps_aliases=("gula pasir",),
+        siskaperbapo_aliases=("gula kristal putih", "gula pasir"),
     ),
 )
 

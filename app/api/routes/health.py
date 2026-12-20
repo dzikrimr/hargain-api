@@ -12,6 +12,7 @@ from app.api.dependencies import (
     get_price_service,
     get_vision_service,
 )
+from app.core.config import DEFAULT_PASAR_LABEL, DEFAULT_WILAYAH_LABEL
 from app.services.feedback_service import FeedbackService
 from app.services.model_metadata_service import ModelMetadataService
 from app.services.price_service import PriceService
@@ -41,6 +42,6 @@ def health_check(
         "price_cache_available": cached is not None,
         "price_tanggal_data": cached.get("tanggal_data") if cached else None,
         "price_waktu_pembaruan": cached.get("waktu_pembaruan") if cached else None,
-        "wilayah": cached.get("wilayah") if cached else "Kota Malang",
-        "pasar": cached.get("pasar") if cached else "Pasar Tradisional",
+        "wilayah": cached.get("wilayah") if cached else DEFAULT_WILAYAH_LABEL,
+        "pasar": cached.get("pasar") if cached else DEFAULT_PASAR_LABEL,
     }
