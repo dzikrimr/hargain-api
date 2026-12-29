@@ -400,18 +400,53 @@ class PihpsScraperService:
 
         base_dt = date.fromisoformat(target_date_str)
         headers = {
-            "User-Agent": "Mozilla/5.0 (compatible; HargAIn-Service/1.0)",
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            ),
+            "Accept": "text/html, */*; q=0.01",
+            "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
             "X-Requested-With": "XMLHttpRequest",
+            "Origin": "https://siskaperbapo.jatimprov.go.id",
             "Referer": SISKAPERBAPO_PAGE_URL,
         }
+        session = requests.Session()
+        csrf_token: str | None = None
+        try:
+            init_resp = session.get(
+                SISKAPERBAPO_PAGE_URL,
+                headers={"User-Agent": headers["User-Agent"], "Accept": "text/html"},
+                timeout=self.timeout,
+            )
+            init_resp.raise_for_status()
+            m_csrf = re.search(
+                r'name=["\']csrf_token["\'][^>]*value=["\']([^"\']+)["\']',
+                init_resp.text,
+                re.IGNORECASE,
+            ) or re.search(
+                r'value=["\']([^"\']+)["\'][^>]*name=["\']csrf_token["\']',
+                init_resp.text,
+                re.IGNORECASE,
+            )
+            if m_csrf:
+                csrf_token = m_csrf.group(1).strip()
+        except requests.RequestException as exc:
+            raise ScraperError(f"Gagal inisialisasi sesi SISKAPERBAPO Jawa Timur: {exc}") from exc
+
         last_exc: Exception | None = None
         for offset in range(max(lookback_days, 1)):
             probe_date = (base_dt - timedelta(days=offset)).isoformat()
+            form_data = {"tanggal": probe_date, "kabkota": self.kabkota, "pasar": ""}
+            req_headers = dict(headers)
+            if csrf_token:
+                form_data["csrf_token"] = csrf_token
+                req_headers["X-CSRF-TOKEN"] = csrf_token
             try:
-                response = requests.post(
+                response = session.post(
                     SISKAPERBAPO_TABLE_URL,
-                    data={"tanggal": probe_date, "kabkota": self.kabkota, "pasar": ""},
-                    headers=headers,
+                    data=form_data,
+                    headers=req_headers,
                     timeout=self.timeout,
                 )
                 response.raise_for_status()
